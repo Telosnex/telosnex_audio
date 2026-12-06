@@ -21,6 +21,7 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -295,6 +296,9 @@ class Engine : public EventSink {
   std::mutex devices_mu_;
   std::vector<DeviceInfo> inputs_;
   std::vector<DeviceInfo> outputs_;
+  // The ADM index of each entry of inputs_ and outputs_ (device_index.h).
+  std::vector<int> input_adm_;
+  std::vector<int> output_adm_;
   DeviceInfo current_input_;
   DeviceInfo current_output_;
   bool has_current_input_ = false;
@@ -308,13 +312,13 @@ class Engine : public EventSink {
   // index, and the index of a device changes when the list changes.
   std::string selected_output_;
   std::string selected_input_;
-  // The index of `id` in the current list, or -1.
-  int DeviceIndex(bool input, const std::string& id);
+  // The ADM index of `id` in the current list, or no value.
+  std::optional<int> DeviceIndex(bool input, const std::string& id);
   // Gives the ADM the selected device before it opens a stream.
   bool ApplySelectedDevice(bool input);
-  // Selects entry `index` of the engine's list in the ADM. Windows: the
-  // engine's list has "default" first, which the ADM's list does not.
-  int32_t AdmSelect(bool input, int index);
+  // Selects ADM index `adm_index` in the ADM. kAdmDefaultDevice selects
+  // the system default device (the Windows "default" entry).
+  int32_t AdmSelect(bool input, int adm_index);
   // The current device from the lists and the selection (device thread).
   bool ResolveCurrent(bool input, const std::vector<DeviceInfo>& list,
                       DeviceInfo* out);

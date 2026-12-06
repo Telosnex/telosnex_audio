@@ -1,3 +1,8 @@
+## Unreleased
+
+- Linux (ALSA): selecting a device opens that device. The engine selected the ADM entry at the position of the device in its list, but the ALSA list has an index without a device before each sound card after the first, so on a Raspberry Pi with two HDMI cards a USB device opened another entry. The engine now keeps the ADM index of each entry.
+- Linux (ALSA): device IDs are the ALSA PCM names (for example `plughw:CARD=Device,DEV=0`), not list indices. They name the card and stay the same when other cards come or go. The ID `default` does not change. Both changes ship in this one release: the app treats a non-numeric ALSA ID as a PCM name that selection opens exactly.
+
 ## 1.0.7
 
 - Update minimp3: initialize the free-format frame size when detecting MP3 streams, and narrow an old GCC warning workaround.

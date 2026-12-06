@@ -14,6 +14,7 @@
 #endif
 
 #include "alloc_probe.h"
+#include "device_index.h"
 #include "api/audio/audio_device.h"
 #include "api/audio/audio_frame.h"
 #include "api/audio/audio_mixer.h"
@@ -841,6 +842,7 @@ int32_t Engine::StopCapture(int32_t request_id) {
 
 void Engine::RefreshDevices() {
   std::vector<DeviceInfo> outs, ins;
+  std::vector<int> outs_adm, ins_adm;
   DeviceInfo cur_out, cur_in;
   bool has_out = false, has_in = false;
 #if defined(WEBRTC_IOS)
@@ -851,7 +853,9 @@ void Engine::RefreshDevices() {
   has_in = SessionCurrentInput(&cur_in);
 #else
   auto& adm = rtc_->adm;
-  auto read = [&](bool input) {
+  // `adm_index` gets the ADM index of each entry: the list skips ADM entries
+  // without a name (ALSA has one before each sound card after the first).
+  auto read = [&](bool input, std::vector<int>* adm_index) {
     std::vector<DeviceInfo> list;
     char name[webrtc::kAdmMaxDeviceNameSize];
     char guid[webrtc::kAdmMaxGuidSize];
@@ -868,6 +872,7 @@ void Engine::RefreshDevices() {
 #endif
       if (d.id == "default") d.name = DefaultEntryName(d.name);
       list.push_back(std::move(d));
+      adm_index->push_back(i);
     }
 #if defined(WEBRTC_WIN)
     // The Core Audio ADM has no "default" entry. The engine's list starts
@@ -877,12 +882,13 @@ void Engine::RefreshDevices() {
     for (const auto& d : list)
       if (!def.empty() && d.id == def) def_name = d.name;
     list.insert(list.begin(), DeviceInfo{"default", def_name});
+    adm_index->insert(adm_index->begin(), kAdmDefaultDevice);
 #endif
     return list;
   };
   // Outputs first: on Android, PlayoutDevices() reads the device list.
-  outs = read(/*input=*/false);
-  ins = read(/*input=*/true);
+  outs = read(/*input=*/false, &outs_adm);
+  ins = read(/*input=*/true, &ins_adm);
 #if defined(WEBRTC_ANDROID)
   if (rtc_->android_routes) {
     cur_out = rtc_->android_routes->CurrentOutput();
@@ -903,6 +909,8 @@ void Engine::RefreshDevices() {
               cur_in != current_input_;
     outputs_ = std::move(outs);
     inputs_ = std::move(ins);
+    output_adm_ = std::move(outs_adm);
+    input_adm_ = std::move(ins_adm);
     current_output_ = std::move(cur_out);
     current_input_ = std::move(cur_in);
     has_current_output_ = has_out;
@@ -935,17 +943,15 @@ bool Engine::CurrentDevice(bool input, DeviceInfo* out) {
   return true;
 }
 
-int32_t Engine::AdmSelect(bool input, int index) {
+int32_t Engine::AdmSelect(bool input, int adm_index) {
   auto& adm = rtc_->adm;
-#if defined(WEBRTC_WIN)
-  if (index == 0) {
+  if (adm_index == kAdmDefaultDevice) {
     constexpr auto kDefault = webrtc::AudioDeviceModule::kDefaultDevice;
     return input ? adm->SetRecordingDevice(kDefault)
                  : adm->SetPlayoutDevice(kDefault);
   }
-  --index;
-#endif
-  return input ? adm->SetRecordingDevice(index) : adm->SetPlayoutDevice(index);
+  return input ? adm->SetRecordingDevice(adm_index)
+               : adm->SetPlayoutDevice(adm_index);
 }
 
 std::vector<DeviceInfo> Engine::Devices(bool input) {
@@ -953,13 +959,10 @@ std::vector<DeviceInfo> Engine::Devices(bool input) {
   return input ? inputs_ : outputs_;
 }
 
-int Engine::DeviceIndex(bool input, const std::string& id) {
-  if (id.empty()) return -1;
+std::optional<int> Engine::DeviceIndex(bool input, const std::string& id) {
   std::lock_guard<std::mutex> lock(devices_mu_);
-  const auto& list = input ? inputs_ : outputs_;
-  for (size_t i = 0; i < list.size(); ++i)
-    if (list[i].id == id) return static_cast<int>(i);
-  return -1;
+  return input ? AdmIndexOf(inputs_, input_adm_, id)
+               : AdmIndexOf(outputs_, output_adm_, id);
 }
 
 bool Engine::ApplySelectedDevice(bool input) {
@@ -970,9 +973,20 @@ bool Engine::ApplySelectedDevice(bool input) {
   (void)input;
   return true;
 #else
-  const int index =
-      DeviceIndex(input, input ? selected_input_ : selected_output_);
-  return AdmSelect(input, index < 0 ? 0 : index) == 0;
+  // A selection whose device is gone opens the first entry, the default.
+#if defined(WEBRTC_WIN)
+  constexpr int kEmpty = kAdmDefaultDevice;
+#else
+  constexpr int kEmpty = 0;
+#endif
+  int index;
+  {
+    std::lock_guard<std::mutex> lock(devices_mu_);
+    const std::string& id = input ? selected_input_ : selected_output_;
+    index = input ? AdmIndexOrFirst(inputs_, input_adm_, id, kEmpty)
+                  : AdmIndexOrFirst(outputs_, output_adm_, id, kEmpty);
+  }
+  return AdmSelect(input, index) == 0;
 #endif
 }
 
@@ -990,16 +1004,16 @@ int32_t Engine::SelectOutput(const std::string& id, int32_t request_id) {
            ok ? kOk : kErrInvalidArgument);
     return;
 #endif
-    const int index = DeviceIndex(/*input=*/false, id);
+    const std::optional<int> index = DeviceIndex(/*input=*/false, id);
     int32_t result = kOk;
-    if (index < 0) {
+    if (!index) {
       result = kErrInvalidArgument;
     } else {
       auto& adm = rtc_->adm;
 #if defined(WEBRTC_ANDROID)
       // The Android device moves its open streams itself, and only when
       // the route changes (ADR I10 through the restart callback).
-      if (AdmSelect(/*input=*/false, index) != 0) result = kErrDevice;
+      if (AdmSelect(/*input=*/false, *index) != 0) result = kErrDevice;
       // A stream that did not open again: playout demand starts it.
       if (!adm->Playing()) playout_running_.store(false);
 #else
@@ -1010,7 +1024,7 @@ int32_t Engine::SelectOutput(const std::string& id, int32_t request_id) {
       }
       const std::string previous = selected_output_;
       selected_output_ = id;
-      if (AdmSelect(/*input=*/false, index) != 0) {
+      if (AdmSelect(/*input=*/false, *index) != 0) {
         result = kErrDevice;
         selected_output_ = previous;
       }
@@ -1042,22 +1056,22 @@ int32_t Engine::SelectInput(const std::string& id, int32_t request_id) {
            ok ? kOk : kErrInvalidArgument);
     return;
 #endif
-    const int index = DeviceIndex(/*input=*/true, id);
+    const std::optional<int> index = DeviceIndex(/*input=*/true, id);
     int32_t result = kOk;
-    if (index < 0) {
+    if (!index) {
       result = kErrInvalidArgument;
     } else {
       auto& adm = rtc_->adm;
 #if defined(WEBRTC_ANDROID)
       // A Bluetooth microphone also moves the output (android_routes.h).
-      if (AdmSelect(/*input=*/true, index) != 0) result = kErrDevice;
+      if (AdmSelect(/*input=*/true, *index) != 0) result = kErrDevice;
       if (!adm->Playing()) playout_running_.store(false);
 #else
       const bool was_recording = adm->Recording();
       if (was_recording) adm->StopRecording();
       const std::string previous = selected_input_;
       selected_input_ = id;
-      if (AdmSelect(/*input=*/true, index) != 0) {
+      if (AdmSelect(/*input=*/true, *index) != 0) {
         result = kErrDevice;
         selected_input_ = previous;
       }
