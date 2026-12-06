@@ -1,3 +1,7 @@
+## Unreleased
+
+- Linux: with the `auto` backend, fall back to ALSA when PulseAudio does not initialize (no PulseAudio or PipeWire-Pulse server).
+
 ## 1.0.7
 
 - Update minimp3: initialize the free-format frame size when detecting MP3 streams, and narrow an old GCC warning workaround.

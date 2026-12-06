@@ -26,6 +26,7 @@
 #include "api/environment/environment_factory.h"
 #include "block_resampler.h"
 #include "clock/audio_clock_correction.h"
+#include "linux_backend.h"
 #include "util/dart_cobject.h"
 #include "util/utf8_path.h"
 #include "modules/audio_mixer/audio_mixer_impl.h"
@@ -286,13 +287,6 @@ bool Engine::Init(int32_t* error) {
     if (config_.platform_voice_processing)
       rtc_->adm = CreateAppleVoiceProcessingAdm(rtc_->env);
 #endif
-    auto layer = webrtc::AudioDeviceModule::kPlatformDefaultAudio;
-#if defined(WEBRTC_LINUX)
-    if (config_.linux_audio_backend == 1)
-      layer = webrtc::AudioDeviceModule::kLinuxPulseAudio;
-    else if (config_.linux_audio_backend == 2)
-      layer = webrtc::AudioDeviceModule::kLinuxAlsaAudio;
-#endif
 #if defined(WEBRTC_IOS)
     // iOS: AVAudioEngine with Apple voice processing (the fork's device).
     rtc_->adm = CreateAppleVoiceProcessingAdm(rtc_->env);
@@ -304,9 +298,25 @@ bool Engine::Init(int32_t* error) {
     }
     rtc_->adm = CreateAAudioAdm(
         rtc_->env, [this] { MarkOutputRestart(); }, &rtc_->android_routes);
+#elif defined(WEBRTC_LINUX)
+    // Auto: PulseAudio, then ALSA when no PulseAudio server answers
+    // (linux_backend.h). A chosen backend is used alone.
+    linux_backend::Open(config_.linux_audio_backend,
+                        [&](linux_backend::Layer l) {
+      auto layer = webrtc::AudioDeviceModule::kPlatformDefaultAudio;
+      if (l == linux_backend::Layer::kPulseAudio)
+        layer = webrtc::AudioDeviceModule::kLinuxPulseAudio;
+      else if (l == linux_backend::Layer::kAlsa)
+        layer = webrtc::AudioDeviceModule::kLinuxAlsaAudio;
+      auto adm = webrtc::CreateAudioDeviceModule(rtc_->env, layer);
+      if (!adm || adm->Init() != 0) return false;
+      rtc_->adm = std::move(adm);
+      return true;
+    });
 #else
     if (!rtc_->adm)
-      rtc_->adm = webrtc::CreateAudioDeviceModule(rtc_->env, layer);
+      rtc_->adm = webrtc::CreateAudioDeviceModule(
+          rtc_->env, webrtc::AudioDeviceModule::kPlatformDefaultAudio);
 #endif
     if (!rtc_->adm || rtc_->adm->Init() != 0) return;
     rtc_->adm->RegisterAudioCallback(rtc_->transport.get());
