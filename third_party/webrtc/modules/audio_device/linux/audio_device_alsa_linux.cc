@@ -660,7 +660,13 @@ int32_t AudioDeviceLinuxALSA::PlayoutDeviceName(
     memset(guid, 0, kAdmMaxGuidSize);
   }
 
-  return GetDevicesInfo(1, true, index, name, kAdmMaxDeviceNameSize);
+  // TSNX: the guid is the ALSA PCM name ("default" for index 0), a stable
+  // ID that names the card.
+  if (GetDevicesInfo(1, true, index, name, kAdmMaxDeviceNameSize) != 0)
+    return -1;
+  if (guid != nullptr)
+    GetDevicesInfo(2, true, index, guid, kAdmMaxGuidSize);
+  return 0;
 }
 
 int32_t AudioDeviceLinuxALSA::RecordingDeviceName(
@@ -679,7 +685,13 @@ int32_t AudioDeviceLinuxALSA::RecordingDeviceName(
     memset(guid, 0, kAdmMaxGuidSize);
   }
 
-  return GetDevicesInfo(1, false, index, name, kAdmMaxDeviceNameSize);
+  // TSNX: the guid is the ALSA PCM name ("default" for index 0), a stable
+  // ID that names the card.
+  if (GetDevicesInfo(1, false, index, name, kAdmMaxDeviceNameSize) != 0)
+    return -1;
+  if (guid != nullptr)
+    GetDevicesInfo(2, false, index, guid, kAdmMaxGuidSize);
+  return 0;
 }
 
 int16_t AudioDeviceLinuxALSA::RecordingDevices() {
