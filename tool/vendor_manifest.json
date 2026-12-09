@@ -548,6 +548,11 @@
       "minimp3.h",
       "minimp3_ex.h",
       "LICENSE"
-    ]
+    ],
+    "watch": {
+      "ignore": [
+        "2e3763c6d6b67e8fd116454637b7386cb4528c8e"
+      ]
+    }
   }
 }
