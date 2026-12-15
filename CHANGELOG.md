@@ -1,3 +1,7 @@
+## 1.0.8
+
+- Update minimp3 to eeac2cf. It fixes an out-of-bounds read on malformed Layer III frames, seeking in files with a start delay, and decoding stops at junk bytes between frames. The native libraries are rebuilt from the new source.
+
 ## 1.0.7
 
 - Update minimp3: initialize the free-format frame size when detecting MP3 streams, and narrow an old GCC warning workaround.
