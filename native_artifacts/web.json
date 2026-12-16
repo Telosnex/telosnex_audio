@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "sourceKey": "5addc0222a0ab054864ea2befac2190421ec3600ff539e87f5e7eaf6d0d0731b",
-  "release": "https://github.com/Telosnex/telosnex_audio/releases/tag/native-5addc0222a0ab054",
+  "sourceKey": "da1089fc7a2a5cef5788059477b973b952f972cbd94aba14840879c1b99c2f32",
+  "release": "https://github.com/Telosnex/telosnex_audio/releases/tag/native-da1089fc7a2a5cef",
   "runner": "ubuntu-24.04, emscripten/emsdk@sha256:67df07bc59f86685818fa801d340b54e576fe4276cfd3bcfc4da61d564217737",
   "toolchain": "Emscripten 5.0.0 (a7c5deabd7c88ba1c38ebe988112256775f944c6)",
-  "webVersion": "65cbb6edf42369e0",
+  "webVersion": "f1f39d7dc29d9bd0",
   "files": [
     {
       "name": "telosnex_audio.wasm",
-      "sha256": "efe176c1fd028e7321da955ef9197c19fef2768ca19d8bbe75a8a70ed6b4622b",
-      "bytes": 90687,
+      "sha256": "349b6bf22093c35be8f4380c3c00f1324b4c29395418a3ff98b0ad217c18ea13",
+      "bytes": 90807,
       "source": "release",
-      "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/web-telosnex_audio.wasm.gz",
-      "downloadSha256": "171ffe76d17d3606560602cb642376b58743ed8c5294bbc13e6f14acb2dccf64"
+      "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/web-telosnex_audio.wasm.gz",
+      "downloadSha256": "dfc099018106049e343652f63103b73e47d8779cf6256106d2d437a33243d9bf"
     },
     {
       "name": "telosnex_audio_storage.js",

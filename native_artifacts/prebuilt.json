@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "sourceKey": "5addc0222a0ab054864ea2befac2190421ec3600ff539e87f5e7eaf6d0d0731b",
-  "release": "https://github.com/Telosnex/telosnex_audio/releases/tag/native-5addc0222a0ab054",
+  "sourceKey": "da1089fc7a2a5cef5788059477b973b952f972cbd94aba14840879c1b99c2f32",
+  "release": "https://github.com/Telosnex/telosnex_audio/releases/tag/native-da1089fc7a2a5cef",
   "targets": {
     "android-arm": {
-      "runner": "ubuntu22 20261207.385.1",
+      "runner": "ubuntu22 20261213.390.1",
       "toolchain": "Android NDK 30.0.16248370, cmake version 3.31.6",
       "minOSVersion": 24,
       "files": [
         {
           "name": "libtelosnex_audio.so",
-          "sha256": "f3614602a72b7a0a7344c6a5a8385e6047e89e44452592aa6c2387c5cd2b7187",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/android-arm-libtelosnex_audio.so.gz",
-          "downloadSha256": "60d271aad7b88de1bf9862eb0a41f44db8d6bd7f91e98c2762316098a7dfeae5",
+          "sha256": "9b9a84fd406d0a719c76d3d33a36f3452074ef48402b102e9922b3fb2c4b2741",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/android-arm-libtelosnex_audio.so.gz",
+          "downloadSha256": "c1fda566902556dffb490fe0bc38c2ff17a74d3a05ebf65d43f5547eb902ffaa",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -25,9 +25,9 @@
       "files": [
         {
           "name": "libtelosnex_audio.so",
-          "sha256": "5e273eb0c4c2967228240108f92ca474abd9dad11a884e5e3734880cd9e88c02",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/android-arm64-libtelosnex_audio.so.gz",
-          "downloadSha256": "f9959a3756a2df5e808a6ae70df5664e16176c764527f8dbec7f5d7f4baf3891",
+          "sha256": "59e4aa62c453889f1cfdc725d2e220c39fff18f68125284ffcafdb1b78d63512",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/android-arm64-libtelosnex_audio.so.gz",
+          "downloadSha256": "8571ccea0e46c7ba1a2c19d640c38eb3d9f9bfb9ce5b42f941ca82c17d5920ce",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -40,24 +40,24 @@
       "files": [
         {
           "name": "libtelosnex_audio.so",
-          "sha256": "1ca261a67cd41673e9d08210971902a504e02d4e1b9f27aa1a4a561c8eb29ad2",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/android-x64-libtelosnex_audio.so.gz",
-          "downloadSha256": "5fa8cd1abe517230d6383ba28bdb1a90b2c7dbe95f4937649de662311d57dc49",
+          "sha256": "3b61cf25716bfcc4df9e3a6da50fd3d113d318364c3468b971dffd3d072b7bcc",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/android-x64-libtelosnex_audio.so.gz",
+          "downloadSha256": "1455e9baeb31f40676dd303ef67531ef8dc878c303f59ab34fbdacc3a549d886",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
       ]
     },
     "ios-arm64-iphoneos": {
-      "runner": "macos15 20261207.0585.1",
+      "runner": "macos15 20261215.0602.1",
       "toolchain": "Xcode 16.4, cmake version 4.5.1",
       "minOSVersion": 13,
       "files": [
         {
           "name": "libtelosnex_audio.dylib",
-          "sha256": "bbc015bca34ca4fca1bcf868f899876d881cc80fe1b20a2b333fc94381678a38",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/ios-arm64-iphoneos-libtelosnex_audio.dylib.gz",
-          "downloadSha256": "433ddeac6da0376adcec0599b552bccef23eccf2f46ef1824535894742c9d2d7",
+          "sha256": "43304d55a0ab9eafd71269b18dd193508d5e8f0834c06bdb27b6303282a509b1",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/ios-arm64-iphoneos-libtelosnex_audio.dylib.gz",
+          "downloadSha256": "887ee3e735c5e47ec4ed7a721b64db03d70623f13e9d27dbfc7553c488523964",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -70,9 +70,9 @@
       "files": [
         {
           "name": "libtelosnex_audio.dylib",
-          "sha256": "a79c1eded91fc734b67414ba7e0606b9e9ac8e0301c2a57f75488698d5b13c84",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/ios-arm64-iphonesimulator-libtelosnex_audio.dylib.gz",
-          "downloadSha256": "1c08779b7758951c4222ddb8f85bfb0c4edf8a6104c1d8b0180b4252c9e4a672",
+          "sha256": "e8d5c5e460c5c623e641661cfb85ba55ff8d62c77509f210608c41c7b5ec7267",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/ios-arm64-iphonesimulator-libtelosnex_audio.dylib.gz",
+          "downloadSha256": "b33467593cea76fd7786b5c174be4cc3b90989baea5323c2b943313d514928a5",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -85,9 +85,9 @@
       "files": [
         {
           "name": "libtelosnex_audio.dylib",
-          "sha256": "c652d6c580d4b20030e9c68a69671ecc4f83444023090c2faff161fd62747179",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/ios-x64-iphonesimulator-libtelosnex_audio.dylib.gz",
-          "downloadSha256": "15554025e2f3f6d9e373121c7b440bceb232a0de1faa6b093a2fb9e266626356",
+          "sha256": "a7072636c3285801ec5a5b0c0b64dd33625920dfa8d3a36dcad75c2807582070",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/ios-x64-iphonesimulator-libtelosnex_audio.dylib.gz",
+          "downloadSha256": "5e4a6e49874af7d833888fac509d9e68fa1a0869cb93d08ef23060e134fbc2b2",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -99,9 +99,9 @@
       "files": [
         {
           "name": "libtelosnex_audio.so",
-          "sha256": "eb473834895ead1b0675aa6095a363c231e0d6db1984aac3684017cb80902a93",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/linux-arm64-libtelosnex_audio.so.gz",
-          "downloadSha256": "f31b890b002e25e9df6bed209dfa2906300fe09179c2afbb1f17dc547e4bb2fd",
+          "sha256": "6874f0f0156086261a57def1d5394e94911cf3df4fb2c5335e97aefb08514e45",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/linux-arm64-libtelosnex_audio.so.gz",
+          "downloadSha256": "7a3592a6b0c8dda02947035e60df17a9a34db0bd4faf4776cb5f98c798e5029f",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -113,24 +113,24 @@
       "files": [
         {
           "name": "libtelosnex_audio.so",
-          "sha256": "5c15ac67130993177e1016081454e5dbec107ee921cdb1d7a0f5d2f70377711f",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/linux-x64-libtelosnex_audio.so.gz",
-          "downloadSha256": "c604dc48e45e56dc61329854a342ec7e09f78bd6186115adc2080619cccea460",
+          "sha256": "e22c36d14eb8b4d6e87db4cbccaabd3fa4621cffa4e51e4aab6680250cb35d26",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/linux-x64-libtelosnex_audio.so.gz",
+          "downloadSha256": "83fedea793ef8d955a5675170523166b5e19f3f61a54dcc39694e5076a309abd",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
       ]
     },
     "macos-arm64": {
-      "runner": "macos15 20261207.0585.1",
+      "runner": "macos15 20261215.0602.1",
       "toolchain": "Xcode 16.4, cmake version 4.5.1",
       "minOSVersion": 12,
       "files": [
         {
           "name": "libtelosnex_audio.dylib",
-          "sha256": "7240a153773fa8ca23748ef0c58ca7fd504702646fe7b631154df1378a22452c",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/macos-arm64-libtelosnex_audio.dylib.gz",
-          "downloadSha256": "37592386542f930d17a32049aac13a6e45a7f79474291fe22cdd76aa90c36008",
+          "sha256": "c36c39d06f6b3ec9935fbbf4256db125cc0963db20acc7e224fc28ea425c56f9",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/macos-arm64-libtelosnex_audio.dylib.gz",
+          "downloadSha256": "ee8f295b846880657f03a930b240ddba894ef31b7b8dee978f6b8658c0f6d1db",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -143,9 +143,9 @@
       "files": [
         {
           "name": "libtelosnex_audio.dylib",
-          "sha256": "b1db578d1a5c50b418b247dcb6d13f2cfa49eb0004b9720fc60aea0b5a9152d6",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/macos-x64-libtelosnex_audio.dylib.gz",
-          "downloadSha256": "313fae1e727a4ff4fa2c2da56755ff2b8c9bdb4bc8ce30759b524540574e6443",
+          "sha256": "d3ebf8b509677c7b005dfc2d6b91ef872419e483d97bb86188ff1e6c5dd54633",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/macos-x64-libtelosnex_audio.dylib.gz",
+          "downloadSha256": "6fb4fe5cf16284a5303597df83aca887e6a8df657c74752e3fc3a8b443a01562",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -157,9 +157,9 @@
       "files": [
         {
           "name": "telosnex_audio.dll",
-          "sha256": "090890cb7d4a62b021d1c1bff964940e4e48fd3eeb3d45e77eecca3d23e767bc",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/windows-arm64-telosnex_audio.dll.gz",
-          "downloadSha256": "b1e5eac47b33a5688a4755b19050bcdc3f9e4e2678b6afe61c520d9078c7eb84",
+          "sha256": "ad95448653d193e2fb1d91f15041256ab080c6b401f3ce2a8081d0dcf5c0fa23",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/windows-arm64-telosnex_audio.dll.gz",
+          "downloadSha256": "366a2528ec4b9afb24e0cce61e18a499935a4fe4647bd5b7b5821bdd3f58a5c7",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
@@ -171,9 +171,9 @@
       "files": [
         {
           "name": "telosnex_audio.dll",
-          "sha256": "ebf40043471fdfa2f1d7349e758e3d72a8f407ba251d649933f11af35e892e2d",
-          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5addc0222a0ab054/windows-x64-telosnex_audio.dll.gz",
-          "downloadSha256": "7f5387682d12f211b481f7c52d9ee9045bf64c9fb7a422bbcc3874424664d374",
+          "sha256": "d6c6cfda7e3f68d7b9f6525542081cd8edb3cf98aa28b9bf7b4c63825c678736",
+          "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-da1089fc7a2a5cef/windows-x64-telosnex_audio.dll.gz",
+          "downloadSha256": "a66ab23066947afd4b76e5d433ea57da1895186c43b3d4498b05ad7a05a749be",
           "delivery": "bundle",
           "asset": "src/ffi.dart"
         }
