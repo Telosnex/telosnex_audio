@@ -1,9 +1,9 @@
 {
   "webrtc": {
     "url": "https://github.com/webrtc-sdk/webrtc.git",
-    "commit": "7c1a802ab4e0d74f28ee997678346b3e753ef42a",
+    "commit": "60529c68055e43fb046a20f897aa6a7abee6eb19",
     "third_party_commit": "7c92732938de0ef7e28f5da231994723f938f407",
-    "files": 1190
+    "files": 1192
   },
   "sonic": {
     "url": "https://github.com/waywardgeek/sonic.git",
@@ -11,6 +11,6 @@
   },
   "minimp3": {
     "url": "https://github.com/lieff/minimp3.git",
-    "commit": "eeac2cfdd459f29581132419f870c55cb76c1ddc"
+    "commit": "71eb11b5cd7c22f33204188610ace5fdcb92e6c3"
   }
 }

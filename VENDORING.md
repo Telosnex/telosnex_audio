@@ -40,14 +40,14 @@ removes these changes from the working tree.
 
 | Commit | Change |
 |---|---|
-| `a70eb05` | Hardware clock observations through `AudioTransport` |
-| `04e1cf0` | No GCC-style ARM assembly in the denormal disabler under MSVC |
-| `6a3e2c9` | No vector subscripts in the AVX2 matched filter (MSVC) |
-| `f8528a6` | ALSA: 10 ms capture period with a 1 s ring |
-| `d593c0e` | ALSA: hardware clock observations |
-| `38896c5` | macOS: start voice-processing capture once and sooner |
-| `1d535e5` | `RtpPacketInfo` `operator==` defaulted in the class (MSVC) |
-| `10cd366` | macOS: restart the same engine after a voice-processing format change |
+| `686a8fa` | Hardware clock observations through `AudioTransport` |
+| `d2476e8` | No GCC-style ARM assembly in the denormal disabler under MSVC |
+| `f346007` | No vector subscripts in the AVX2 matched filter (MSVC) |
+| `6f111ee` | ALSA: 10 ms capture period with a 1 s ring |
+| `379006a` | ALSA: hardware clock observations |
+| `409f094` | macOS: start voice-processing capture once and sooner |
+| `736e2a2` | `RtpPacketInfo` `operator==` defaulted in the class (MSVC) |
+| `44e58c6` | macOS: restart the same engine after a voice-processing format change |
 
 When you add a local patch, add it to this table. Merge a vendor pull
 request with a merge commit, not a squash: a squash puts all patches into
