@@ -1,3 +1,9 @@
+## 1.0.9
+
+- Update WebRTC to m150_release 60529c6. On iOS, the audio session is no longer deactivated on an interruption end, a media services reset, or app activation while its activation count is 0. The Apple engine state logic moves to its own file, with no behavior change.
+- Update minimp3 to 71eb11b. MP3 files with an APEv2 tag no longer lose the end of their last frame.
+- The native libraries are rebuilt from the new source.
+
 ## 1.0.8
 
 - Update minimp3 to eeac2cf. It fixes an out-of-bounds read on malformed Layer III frames, seeking in files with a start delay, and decoding stops at junk bytes between frames. The native libraries are rebuilt from the new source.
