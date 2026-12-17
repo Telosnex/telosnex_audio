@@ -25,9 +25,9 @@ import 'dart:io';
 
 Future<void> main(List<String> args) async {
   final root = File.fromUri(Platform.script).parent.parent.path;
-  final manifest =
-      jsonDecode(File('$root/tool/vendor_manifest.json').readAsStringSync())
-          as Map<String, dynamic>;
+  final manifest = jsonDecode(
+    File('$root/tool/vendor_manifest.json').readAsStringSync(),
+  ) as Map<String, dynamic>;
   final alerts = <Alert>[];
   final notes = <String>[];
 
@@ -196,9 +196,8 @@ class Alert {
 
 /// `owner/repo` from a GitHub clone URL.
 String gitHubRepo(String url) {
-  final m = RegExp(
-    r'github\.com[/:]([^/]+/[^/]+?)(?:\.git)?/?$',
-  ).firstMatch(url);
+  final m = RegExp(r'github\.com[/:]([^/]+/[^/]+?)(?:\.git)?/?$')
+      .firstMatch(url);
   if (m == null) throw FormatException('Not a GitHub URL', url);
   return m[1]!;
 }
@@ -263,9 +262,9 @@ Future<Map<String, dynamic>> _api(String path) async =>
 
 Future<List<dynamic>> _apiList(String path) async {
   // --slurp joins the pages into one array of pages.
-  final pages =
-      jsonDecode(await _gh(['api', '--paginate', '--slurp', path]))
-          as List<dynamic>;
+  final pages = jsonDecode(
+    await _gh(['api', '--paginate', '--slurp', path]),
+  ) as List<dynamic>;
   return [for (final page in pages) ...page as List<dynamic>];
 }
 
@@ -276,13 +275,29 @@ Future<String> _file(String repo, String path, String ref) => _gh([
   'repos/$repo/contents/$path?ref=$ref',
 ]);
 
+/// Server errors (HTTP 5xx) and network failures from the GitHub API are
+/// retried; GitHub returns 500 for a compare under heavy load.
+final _kTransientGhError = RegExp(
+  r'HTTP 5\d\d|timeout|timed out|connection reset|EOF|TLS handshake',
+  caseSensitive: false,
+);
+const _kGhAttempts = 4;
+
 Future<String> _gh(List<String> args) async {
-  final r = await Process.run('gh', args);
-  if (r.exitCode != 0) {
-    stderr.writeln('gh ${args.join(' ')} failed:\n${r.stderr}');
+  for (var attempt = 1; ; attempt++) {
+    final r = await Process.run('gh', args);
+    if (r.exitCode == 0) return r.stdout as String;
+    final err = '${r.stderr}';
+    if (attempt < _kGhAttempts && _kTransientGhError.hasMatch(err)) {
+      stderr.writeln(
+        'gh ${args.join(' ')} failed (attempt $attempt), retrying:\n$err',
+      );
+      await Future<void>.delayed(Duration(seconds: 10 * attempt));
+      continue;
+    }
+    stderr.writeln('gh ${args.join(' ')} failed:\n$err');
     exit(2);
   }
-  return r.stdout as String;
 }
 
 void _report(List<Alert> alerts, List<String> notes) {
