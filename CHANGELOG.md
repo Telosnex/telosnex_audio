@@ -1,3 +1,8 @@
+## 1.0.10
+
+- Update minimp3 to 0dd168c. Seeking in an MP3 file that mixes free-format and normal frames now checks each earlier frame's header and size before it uses the frame.
+- The native libraries are rebuilt from the new source.
+
 ## 1.0.9
 
 - Update WebRTC to m150_release 60529c6. On iOS, the audio session is no longer deactivated on an interruption end, a media services reset, or app activation while its activation count is 0. The Apple engine state logic moves to its own file, with no behavior change.
