@@ -544,12 +544,9 @@
   },
   "minimp3": {
     "url": "https://github.com/lieff/minimp3.git",
-    "commit": "71eb11b5cd7c22f33204188610ace5fdcb92e6c3",
+    "commit": "0dd168c43a4168a5954a8931d0c60f41ddf25322",
     "watch": {
-      "ignore": [
-        "1e6bba12c4e0a9dbe6f6df3f2b63948afd408a13",
-        "8e80fbdd10970cdb93afc9d0f7ce6631537ee787"
-      ]
+      "ignore": []
     },
     "files": [
       "minimp3.h",
