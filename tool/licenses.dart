@@ -24,7 +24,6 @@ const licenseSources = <String, String>{
       'SPL square root (Wilco Dijkstra)',
   'third_party/webrtc/common_audio/third_party/ooura/LICENSE': 'Ooura FFT',
   'third_party/sonic/LICENSE': 'Sonic',
-  'third_party/minimp3/LICENSE': 'minimp3',
 };
 
 String bundledLicenses(Directory root) {

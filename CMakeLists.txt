@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 project(telosnex_audio LANGUAGES C CXX)
 
-# One shared library: vendored WebRTC audio + Sonic + minimp3 + the core in
+# One shared library: vendored WebRTC audio + Sonic + the core in
 # src/. Only tsnx_* symbols are exported (ADR D5).
 
 option(TSNX_BUILD_TESTS "Build native tests in native_test/" OFF)
@@ -196,13 +196,11 @@ target_compile_options(tsnx_webrtc PRIVATE ${TSNX_WARN_OFF}
 target_compile_options(tsnx_webrtc PUBLIC ${TSNX_COMMON_FLAGS})
 target_link_libraries(tsnx_webrtc PUBLIC ${TSNX_LINK_LIBS})
 
-# ---- Sonic and minimp3 ----------------------------------------------------
+# ---- Sonic ----------------------------------------------------------------
 add_library(tsnx_thirdparty STATIC
-  src/third_party_impl/sonic_impl.c
-  src/third_party_impl/minimp3_impl.c)
+  src/third_party_impl/sonic_impl.c)
 target_include_directories(tsnx_thirdparty SYSTEM PUBLIC
   ${CMAKE_CURRENT_SOURCE_DIR}/third_party/sonic
-  ${CMAKE_CURRENT_SOURCE_DIR}/third_party/minimp3
   ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_compile_options(tsnx_thirdparty PRIVATE ${TSNX_WARN_OFF} ${TSNX_COMMON_FLAGS})
 if(TSNX_BUILD_TESTS)

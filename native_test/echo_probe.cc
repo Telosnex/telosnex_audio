@@ -1,6 +1,6 @@
 // Real-device echo probe (ADR workplan step 3 gate).
 //
-// Plays speech from the MP3 fixture on the default output while capturing
+// Plays speech from the WAV fixture on the default output while capturing
 // the default input with echo cancellation, and prints the echo level before
 // and after the APM per second. Nobody should talk during the run.
 //
@@ -73,8 +73,11 @@ int main(int argc, char** argv) {
       clock = !std::strcmp(argv[++i], "control") ? 2 : 1;
     else seconds = std::atoi(argv[i]);
   }
-  const auto mp3 = ReadFile(TSNX_FIXTURES "/shine_24k_mono_64k.mp3");
-  if (mp3.empty()) return 1;
+  // 24 kHz mono PCM16 after a 44-byte header.
+  const auto wav = ReadFile(TSNX_FIXTURES "/speech_24k_mono.wav");
+  if (wav.size() <= 44) return 1;
+  std::vector<int16_t> speech((wav.size() - 44) / 2);
+  std::memcpy(speech.data(), wav.data() + 44, speech.size() * 2);
 
   tsnx_engine_config c{};
   c.echo_cancellation = aec;
@@ -158,7 +161,10 @@ int main(int argc, char** argv) {
   std::fprintf(stderr, "room noise (no playback): %.1f dB\n", noise_db);
 
   int32_t track = -1;
-  tsnx_track_create_mp3(e, mp3.data(), static_cast<int64_t>(mp3.size()), &track);
+  tsnx_track_create(e, 24000, 1, 0, &track);
+  tsnx_track_write(e, track, speech.data(),
+                   static_cast<int64_t>(speech.size()));
+  tsnx_track_end_of_stream(e, track);
   tsnx_track_set_gain(e, track, gain, 0);
   tsnx_track_play(e, track);
   std::vector<double> supp;

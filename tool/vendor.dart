@@ -1,4 +1,4 @@
-// Copies the pinned WebRTC, Sonic, and minimp3 sources into third_party/.
+// Copies the pinned WebRTC and Sonic sources into third_party/.
 //
 // Usage:
 //   dart tool/vendor.dart [--webrtc-src <dir>] [--gen-dir <dir>]
@@ -29,7 +29,7 @@
 //
 // Outputs (all regenerated; do not edit by hand):
 //   third_party/webrtc/**          sources, headers, licenses
-//   third_party/sonic/**, third_party/minimp3/**
+//   third_party/sonic/**
 //   cmake/webrtc_sources.cmake     source lists per group
 //   third_party/VENDOR.json        pins and file counts
 //   NOTICES, LICENSE              Flutter license registry notices
@@ -220,7 +220,7 @@ Future<void> main(List<String> args) async {
       'files': files.length + tree.stubs.length + generated.length,
     },
   };
-  for (final name in ['sonic', 'minimp3']) {
+  for (final name in ['sonic']) {
     final dep = manifest[name] as Map<String, dynamic>;
     await _vendorSmall(root, name, dep);
     pins[name] = {'url': dep['url'], 'commit': dep['commit']};

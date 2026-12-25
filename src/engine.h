@@ -43,6 +43,7 @@ struct EngineWebRtc;
 
 enum class NotifyKind : int32_t {
   // 1..6 are TrackEventKind.
+  kNeedChunk = 7,  // id: track, value: chunk index
   kCaptureReady = 100,
   kRequestDone = 101,
   kDevicesChanged = 102,
@@ -126,7 +127,13 @@ class Engine : public EventSink {
   // ---- Tracks (Dart thread) ----
   int32_t CreateTrack(int rate, int channels, Retention retention,
                       int32_t* out_id);
-  int32_t CreateMp3Track(const uint8_t* data, size_t size, int32_t* out_id);
+  // A track of `frames` frames that the host has. The engine asks for 1 s
+  // chunks around the playhead (kNeedChunk); the host calls DeliverChunk.
+  int32_t CreateSourceTrack(int rate, int channels, int64_t frames,
+                            int32_t* out_id);
+  int32_t DeliverChunk(int32_t id, int64_t index, const int16_t* pcm,
+                       int64_t frames);
+  int32_t FailTrack(int32_t id);
   int64_t Write(int32_t id, const int16_t* pcm, int64_t frames);
   int32_t EndOfStream(int32_t id);
   int32_t Play(int32_t id);
@@ -227,6 +234,7 @@ class Engine : public EventSink {
   std::atomic<Track*> slots_[kMaxTracks];
   int32_t gens_[kMaxTracks] = {};
   std::mutex tracks_mu_;  // Dart thread vs control thread
+  std::vector<int64_t> asked_;  // under tracks_mu_
 
   std::mutex cmd_mu_;  // producers only
   SpscRing<Command> commands_{256};

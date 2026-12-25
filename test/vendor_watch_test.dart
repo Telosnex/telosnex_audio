@@ -24,7 +24,10 @@ void main() {
       gitHubRepo('https://github.com/webrtc-sdk/webrtc.git'),
       'webrtc-sdk/webrtc',
     );
-    expect(gitHubRepo('https://github.com/lieff/minimp3'), 'lieff/minimp3');
+    expect(
+      gitHubRepo('https://github.com/waywardgeek/sonic'),
+      'waywardgeek/sonic',
+    );
     expect(
       () => gitHubRepo('https://chromium.googlesource.com/x'),
       throwsFormatException,

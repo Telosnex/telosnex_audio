@@ -35,7 +35,8 @@ Future<void> main() async {
 - **Echo cancellation** uses what the engine itself plays, so a voice
   assistant can listen while it speaks.
 - **Tracks:** `play`, `pause`, `seek`, `setRate`, `setGain` (with a ramp),
-  and `createMp3Track` for MP3 bytes.
+  and `createSourceTrack` to play long audio from a decoder without
+  holding all of its PCM.
 - **Devices:** `inputs`, `outputs`, `selectInput`, `selectOutput`, and
   `routeChanges` when headphones come and go.
 
@@ -70,5 +71,5 @@ AudioWorklet with WebAssembly.
 
 ## License
 
-MIT. The bundled code keeps its own licenses (WebRTC, Abseil, minimp3,
+MIT. The bundled code keeps its own licenses (WebRTC, Abseil,
 Sonic), all in NOTICES. Flutter shows NOTICES on the app's license page.

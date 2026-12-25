@@ -8,9 +8,5 @@
   "sonic": {
     "url": "https://github.com/waywardgeek/sonic.git",
     "commit": "b93885dcb70aae50c6f76b0fe4e0868f029a077e"
-  },
-  "minimp3": {
-    "url": "https://github.com/lieff/minimp3.git",
-    "commit": "0dd168c43a4168a5954a8931d0c60f41ddf25322"
   }
 }

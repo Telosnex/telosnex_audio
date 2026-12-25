@@ -16,13 +16,7 @@
 #include <unistd.h>
 #endif
 
-#include "minimp3_ex.h"
-
 namespace tsnx {
-
-struct TrackStore::Mp3 {
-  mp3dec_ex_t dec;
-};
 
 namespace {
 size_t SlotsFor(Retention retention, const StoreLimits& l) {
@@ -50,37 +44,6 @@ TrackStore::TrackStore(int sample_rate, int channels, Retention retention,
       slots_(new std::atomic<Chunk*>[slots]) {
   for (size_t i = 0; i < num_slots_; ++i) slots_[i].store(nullptr);
   if (retention_ == Retention::kAll) spilled_.assign(num_slots_, 0);
-}
-
-std::unique_ptr<TrackStore> TrackStore::OpenMp3(const uint8_t* data,
-                                                size_t size,
-                                                StoreLimits limits) {
-  if (!data || size == 0) return nullptr;
-  std::vector<uint8_t> bytes(data, data + size);
-  auto* mp3 = new Mp3;
-  std::memset(&mp3->dec, 0, sizeof(mp3->dec));
-  mp3dec_ex_t* dec = &mp3->dec;
-  if (mp3dec_ex_open_buf(dec, bytes.data(), bytes.size(),
-                         MP3D_SEEK_TO_SAMPLE) != 0 ||
-      dec->samples == 0 || dec->info.channels < 1 || dec->info.channels > 2 ||
-      dec->info.hz <= 0 || dec->info.hz % 100 != 0) {
-    mp3dec_ex_close(dec);
-    delete mp3;
-    return nullptr;
-  }
-  const int rate = dec->info.hz;
-  const int channels = dec->info.channels;
-  const int64_t frames = static_cast<int64_t>(dec->samples) / channels;
-  const size_t chunks = static_cast<size_t>((frames + rate - 1) / rate) + 1;
-  std::unique_ptr<TrackStore> store(new TrackStore(
-      rate, channels, Retention::kAll, std::string(), limits, chunks));
-  // The decoder keeps a pointer into the buffer; moving a vector keeps it.
-  store->mp3_bytes_ = std::move(bytes);
-  store->mp3_ = mp3;
-  store->mp3_scratch_.resize(static_cast<size_t>(rate) * channels);
-  store->written_.store(frames, std::memory_order_release);
-  store->eos_.store(true, std::memory_order_release);
-  return store;
 }
 
 std::unique_ptr<TrackStore> TrackStore::External(int sample_rate,
@@ -117,11 +80,6 @@ void TrackStore::ReleaseAll() {
     spill_fd_ = -1;
   }
   if (!spill_path_.empty()) std::remove(spill_path_.c_str());
-  if (mp3_) {
-    mp3dec_ex_close(&mp3_->dec);
-    delete mp3_;
-    mp3_ = nullptr;
-  }
 }
 
 TrackStore::Chunk* TrackStore::AllocChunk(int64_t index) {
@@ -160,8 +118,8 @@ int64_t TrackStore::Write(const int16_t* pcm, int64_t frames,
                           int64_t playhead, Retirer& retirer) {
   if (frames <= 0) return 0;
   std::lock_guard<std::mutex> lock(mu_);
-  if (eos_.load(std::memory_order_relaxed) || mp3_) return kStoreEnded;
-  // An external MP3 store is ended from the start, so this covers it.
+  if (eos_.load(std::memory_order_relaxed)) return kStoreEnded;
+  // A source track is ended from the start, so this covers it.
   if (failed_.load(std::memory_order_relaxed)) return kStoreIoError;
   int64_t w = written_.load(std::memory_order_relaxed);
   if (retention_ == Retention::kUnplayed) {
@@ -244,15 +202,6 @@ bool TrackStore::SpillChunk(Chunk* c) {
 bool TrackStore::LoadChunk(int64_t index, Chunk* c) {
   const int64_t frames = ChunkFramesAt(index);
   const size_t samples = static_cast<size_t>(frames * channels_);
-  if (mp3_) {
-    if (mp3dec_ex_seek(&mp3_->dec, static_cast<uint64_t>(index * chunk_frames_ *
-                                                   channels_)) != 0)
-      return false;
-    const size_t got = mp3dec_ex_read(&mp3_->dec, c->data, samples);
-    if (got < samples)
-      std::memset(c->data + got, 0, (samples - got) * sizeof(int16_t));
-    return true;
-  }
   if (spill_fd_ < 0) return false;
   const int64_t offset = index * chunk_frames_ * channels_ * 2;
 #if defined(_WIN32)
@@ -297,7 +246,7 @@ bool TrackStore::Maintain(int64_t playhead, Retirer& retirer) {
       // The host has a copy of every complete chunk.
       const bool complete = (k + 1) * chunk_frames_ <= w || eos;
       if (!complete) continue;
-    } else if (!mp3_) {
+    } else {
       const bool complete = (k + 1) * chunk_frames_ <= w || eos;
       if (!complete) continue;  // the writer's tail chunk stays
       if (!spilled_[static_cast<size_t>(k)]) {
@@ -326,7 +275,7 @@ bool TrackStore::Maintain(int64_t playhead, Retirer& retirer) {
       }
       return true;
     }
-    if (!mp3_ && !spilled_[static_cast<size_t>(k)]) return true;
+    if (!spilled_[static_cast<size_t>(k)]) return true;
     Chunk* c = AllocChunk(k);
     if (!LoadChunk(k, c)) {
       std::free(c);

@@ -1,3 +1,9 @@
+## 2.0.0
+
+- Breaking: `AudioEngine.createMp3Track` is gone, and with it the bundled minimp3. To play an MP3, give the PCM of a decoder to the new `createSourceTrack`, or write it to a `createTrack` track.
+- `AudioEngine.createSourceTrack` plays audio that a callback reads on demand. The engine keeps about 30 s on each side of the playhead in memory and nothing on disk, so tracks can be longer than 2 hours.
+- The native libraries are rebuilt from the new source.
+
 ## 1.0.10
 
 - Update minimp3 to 0dd168c. Seeking in an MP3 file that mixes free-format and normal frames now checks each earlier frame's header and size before it uses the frame.

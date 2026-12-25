@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import 'package:meta/meta.dart';
 
 import 'ffi.dart';
+import 'source_feed.dart';
 import 'types.dart';
 
 bool? _supported;
@@ -113,6 +114,7 @@ const _kTrackResumed = 3;
 const _kTrackEnded = 4;
 const _kTrackFailed = 5;
 const _kTrackFlushed = 6;
+const _kNeedChunk = 7;
 const _kCaptureReady = 100;
 const _kRequestDone = 101;
 const _kDevicesChanged = 102;
@@ -265,27 +267,48 @@ final class _NativeEngine implements AudioEngine {
   }
 
   @override
-  Future<Track> createMp3Track(Uint8List mp3) async {
+  Track createSourceTrack(
+    PcmFormat format, {
+    required int frames,
+    required PcmReader read,
+  }) {
     _checkOpen();
-    final data = malloc<Uint8>(mp3.length);
     final out = calloc<Int32>();
-    final rate = calloc<Int32>();
-    final channels = calloc<Int32>();
     try {
-      data.asTypedList(mp3.length).setAll(0, mp3);
-      _check(tsnxTrackCreateMp3(_e, data, mp3.length, out), 'createMp3Track');
-      final id = out.value;
-      _check(tsnxTrackFormat(_e, id, rate, channels), 'createMp3Track');
-      return _register(
-        id,
-        PcmFormat(sampleRate: rate.value, channels: channels.value),
+      _check(
+        tsnxTrackCreateSource(
+          _e,
+          format.sampleRate,
+          format.channels,
+          frames,
+          out,
+        ),
+        'createSourceTrack',
       );
+      final id = out.value;
+      final track = _register(id, format);
+      track._feed = SourceFeed(
+        format: format,
+        frames: frames,
+        read: read,
+        playhead: () => tsnxTrackGetState(_e, id, _state) == 0
+            ? _state.ref.mixer_position
+            : 0,
+        deliver: (index, pcm) => _check(
+          tsnxTrackDeliver(
+            _e,
+            id,
+            index,
+            pcm.address,
+            pcm.length ~/ format.channels,
+          ),
+          'deliver',
+        ),
+        fail: (_) => tsnxTrackFail(_e, id),
+      );
+      return track;
     } finally {
-      malloc.free(data);
-      calloc
-        ..free(out)
-        ..free(rate)
-        ..free(channels);
+      calloc.free(out);
     }
   }
 
@@ -501,6 +524,8 @@ final class _NativeEngine implements AudioEngine {
         _tracks[id]?._emit(const TrackFailed('track storage failed'));
       case _kTrackFlushed:
         _tracks[id]?._flushed(value);
+      case _kNeedChunk:
+        _tracks[id]?._feed?.need(value);
       case _kCaptureReady:
         _drainCapture();
       case _kRequestDone:
@@ -558,6 +583,7 @@ final class _NativeTrack implements Track {
   final StreamController<TrackEvent> _events =
       StreamController<TrackEvent>.broadcast();
   final List<Completer<Duration>> _flushes = [];
+  SourceFeed? _feed;
   bool _disposed = false;
 
   Pointer<TsnxEngine> get _e => _engine._e;
@@ -666,6 +692,7 @@ final class _NativeTrack implements Track {
   void _closeLocal() {
     if (_disposed) return;
     _disposed = true;
+    _feed?.close();
     for (final c in _flushes) {
       c.completeError(StateError('Track disposed before flush applied'));
     }

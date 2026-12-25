@@ -3,8 +3,7 @@
 // An AudioWorklet runs it (lib/web/telosnex_audio_worklet.js), so there
 // is one thread: message handlers and process() take turns. What the native
 // engine does on its control and notifier threads happens here after each
-// render, in the same thread. A storage worker (telosnex_audio_storage.js)
-// runs a second instance for MP3 decoding only (the tsnxw_mp3_* functions).
+// render, in the same thread.
 //
 // 64-bit values cross the boundary as doubles. Frames and nanoseconds stay
 // below 2^53.
@@ -19,7 +18,6 @@
 #include <vector>
 
 #include "block_resampler.h"
-#include "minimp3_ex.h"
 #include "track.h"
 #include "track_store.h"
 #include "rtc_base/checks.h"
@@ -31,7 +29,8 @@ namespace {
 constexpr int kMaxTracks = 8;
 constexpr int kBlock = Track::kOutFrames;  // 480
 constexpr int kMaxEvents = 256;
-constexpr int kMaxRequests = 256;
+// More than two windows of 61 chunks for every track.
+constexpr int kMaxRequests = kMaxTracks * 128;
 constexpr int kStateWords = 9;  // id + TrackStateWords
 
 enum Error : int32_t {
@@ -238,11 +237,6 @@ class Core : public EventSink {
 
 Core* g_core = nullptr;
 
-struct Mp3File {
-  std::vector<uint8_t> bytes;
-  mp3dec_ex_t dec;
-};
-
 }  // namespace
 }  // namespace tsnx
 
@@ -281,7 +275,7 @@ EMSCRIPTEN_KEEPALIVE int32_t tsnxw_track_create(int32_t id, int32_t rate,
   return g_core->Add(id, std::move(store));
 }
 
-// A whole track at the host (MP3): `frames` long, nothing in memory yet.
+// A source track at the host: `frames` long, nothing in memory yet.
 EMSCRIPTEN_KEEPALIVE int32_t tsnxw_track_create_whole(int32_t id,
                                                       int32_t rate,
                                                       int32_t channels,
@@ -432,50 +426,6 @@ EMSCRIPTEN_KEEPALIVE int16_t* tsnxw_capture(int32_t out_rate) {
     c.cap_out[i] = static_cast<int16_t>(std::lrintf(v));
   }
   return c.cap_out.data();
-}
-
-// ---- MP3 (storage worker) ----
-// Takes ownership of `data` (from tsnxw_alloc). Returns a handle or 0.
-EMSCRIPTEN_KEEPALIVE void* tsnxw_mp3_open(uint8_t* data, int32_t size) {
-  auto* f = new tsnx::Mp3File;
-  f->bytes.assign(data, data + size);
-  std::free(data);
-  std::memset(&f->dec, 0, sizeof(f->dec));
-  if (mp3dec_ex_open_buf(&f->dec, f->bytes.data(), f->bytes.size(),
-                         MP3D_SEEK_TO_SAMPLE) != 0 ||
-      f->dec.samples == 0 || f->dec.info.channels < 1 ||
-      f->dec.info.channels > 2 || f->dec.info.hz <= 0 ||
-      f->dec.info.hz % 100 != 0) {
-    mp3dec_ex_close(&f->dec);
-    delete f;
-    return nullptr;
-  }
-  return f;
-}
-EMSCRIPTEN_KEEPALIVE int32_t tsnxw_mp3_rate(tsnx::Mp3File* f) {
-  return f->dec.info.hz;
-}
-EMSCRIPTEN_KEEPALIVE int32_t tsnxw_mp3_channels(tsnx::Mp3File* f) {
-  return f->dec.info.channels;
-}
-EMSCRIPTEN_KEEPALIVE double tsnxw_mp3_frames(tsnx::Mp3File* f) {
-  return static_cast<double>(f->dec.samples / f->dec.info.channels);
-}
-// Decodes `frames` frames from `frame` into `out` (zero-filled past the
-// end, as the native store does). Returns 0, or -1 if the seek failed.
-EMSCRIPTEN_KEEPALIVE int32_t tsnxw_mp3_read(tsnx::Mp3File* f, double frame,
-                                            int32_t frames, int16_t* out) {
-  const int ch = f->dec.info.channels;
-  if (mp3dec_ex_seek(&f->dec, static_cast<uint64_t>(frame) * ch) != 0)
-    return -1;
-  const size_t want = static_cast<size_t>(frames) * ch;
-  const size_t got = mp3dec_ex_read(&f->dec, out, want);
-  if (got < want) std::memset(out + got, 0, (want - got) * sizeof(int16_t));
-  return 0;
-}
-EMSCRIPTEN_KEEPALIVE void tsnxw_mp3_close(tsnx::Mp3File* f) {
-  mp3dec_ex_close(&f->dec);
-  delete f;
 }
 
 }  // extern "C"

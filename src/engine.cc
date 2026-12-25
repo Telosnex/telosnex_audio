@@ -424,21 +424,42 @@ int32_t Engine::CreateTrack(int rate, int channels, Retention retention,
   return kErrNoFreeTrack;
 }
 
-int32_t Engine::CreateMp3Track(const uint8_t* data, size_t size,
-                               int32_t* out_id) {
-  auto store = TrackStore::OpenMp3(data, size);
-  if (!store) return kErrUnsupportedFormat;
+int32_t Engine::CreateSourceTrack(int rate, int channels, int64_t frames,
+                                  int32_t* out_id) {
+  // The store keeps one slot per second.
+  constexpr int64_t kMaxSourceSeconds = 1000 * 60 * 60;
+  if (rate < 8000 || rate > 48000 || rate % 100 != 0 || channels < 1 ||
+      channels > 2)
+    return kErrUnsupportedFormat;
+  if (frames <= 0 || frames > kMaxSourceSeconds * rate)
+    return kErrInvalidArgument;
   std::lock_guard<std::mutex> lock(tracks_mu_);
   for (int s = 0; s < kMaxTracks; ++s) {
     if (slots_[s].load()) continue;
     const int32_t id = ++gens_[s] * kMaxTracks + s;
-    slots_[s].store(new Track(id, std::move(store)),
+    slots_[s].store(new Track(id, TrackStore::External(rate, channels, frames)),
                     std::memory_order_release);
     *out_id = id;
     control_wakeup_.Signal();
     return kOk;
   }
   return kErrNoFreeTrack;
+}
+
+int32_t Engine::DeliverChunk(int32_t id, int64_t index, const int16_t* pcm,
+                             int64_t frames) {
+  Track* t = Lookup(id);
+  if (!t) return kErrNoTrack;
+  // False only means that the window moved on.
+  t->store().Deliver(index, pcm, frames);
+  return kOk;
+}
+
+int32_t Engine::FailTrack(int32_t id) {
+  Track* t = Lookup(id);
+  if (!t) return kErrNoTrack;
+  t->store().Fail();
+  return kOk;
 }
 
 int64_t Engine::Write(int32_t id, const int16_t* pcm, int64_t frames) {
@@ -1087,7 +1108,14 @@ void Engine::ControlPass() {
     std::lock_guard<std::mutex> lock(tracks_mu_);
     for (auto& s : slots_) {
       Track* t = s.load(std::memory_order_acquire);
-      if (t) t->store().Maintain(t->playhead(), retirer_);
+      if (!t) continue;
+      TrackStore& store = t->store();
+      store.Maintain(t->playhead(), retirer_);
+      if (!store.external()) continue;
+      asked_.clear();
+      store.TakeRequests(&asked_);
+      for (int64_t k : asked_)
+        Notify(static_cast<int32_t>(NotifyKind::kNeedChunk), t->id(), k);
     }
   }
   retirer_.Reclaim();

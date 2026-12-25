@@ -541,17 +541,5 @@
       "sonic.h",
       "LICENSE"
     ]
-  },
-  "minimp3": {
-    "url": "https://github.com/lieff/minimp3.git",
-    "commit": "0dd168c43a4168a5954a8931d0c60f41ddf25322",
-    "watch": {
-      "ignore": []
-    },
-    "files": [
-      "minimp3.h",
-      "minimp3_ex.h",
-      "LICENSE"
-    ]
   }
 }
