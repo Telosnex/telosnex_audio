@@ -11,7 +11,6 @@ and how you update it.
 | WebRTC | [webrtc-sdk/webrtc](https://github.com/webrtc-sdk/webrtc), branch `m150_release` | `webrtc.commit` | Audio processing, audio devices, and the `rtc_base` and `api` files that they include. No network code. |
 | Chromium `third_party` | `chromium/src/third_party` | `webrtc.third_party_commit` | Abseil, PFFFT, RNNoise, Perfetto headers |
 | Sonic | [waywardgeek/sonic](https://github.com/waywardgeek/sonic), default branch | `sonic.commit` | `sonic.c`, `sonic.h` |
-| minimp3 | [lieff/minimp3](https://github.com/lieff/minimp3), default branch | `minimp3.commit` | `minimp3.h`, `minimp3_ex.h` |
 
 The pins are in `tool/vendor_manifest.json`. `tool/vendor.dart` copies the
 pinned files into `third_party/`. `third_party/VENDOR.json` records what
@@ -64,7 +63,7 @@ these updates:
 |---|---|
 | New commits on the pinned WebRTC branch that change vendored files | [Update on the same branch](#update-on-the-same-branch) |
 | A `webrtc-sdk` milestone branch newer than `webrtc.watch.seen_milestone` | [Move to a new milestone](#move-to-a-new-milestone), or acknowledge it |
-| New commits in Sonic or minimp3 that change vendored files | [Update Sonic or minimp3](#update-sonic-or-minimp3) |
+| New commits in Sonic that change vendored files | [Update Sonic](#update-sonic) |
 | The Chromium `third_party` pin is not the one in `DEPS` | Set `webrtc.third_party_commit` to the commit in `DEPS`, then vendor again |
 
 GitHub sends an email for a failed scheduled run to the person who last
@@ -156,9 +155,9 @@ removed AECM (unused here), Abseil moved files, new files appeared in
 `modules/audio_processing/capture_mixer/`, `webrtc::ArrayView` became
 `std::span`, and MSVC needed one new local patch.
 
-## Update Sonic or minimp3
+## Update Sonic
 
-1. Set `commit` of the source in `tool/vendor_manifest.json` to the new
+1. Set `sonic.commit` in `tool/vendor_manifest.json` to the new
    commit.
 2. Run `dart tool/vendor.dart`. It needs `--webrtc-src`, so make the
    clones in step 1 of [Update on the same branch](#update-on-the-same-branch)

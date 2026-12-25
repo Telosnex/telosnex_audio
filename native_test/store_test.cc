@@ -1,4 +1,4 @@
-// TrackStore: window, spill, and MP3 backing store (ADR D11, I11).
+// TrackStore: window, spill, and external backing store (ADR D11, I11).
 #include <sys/stat.h>
 
 #include <cstring>
@@ -6,7 +6,6 @@
 #include <random>
 
 #include "harness.h"
-#include "minimp3_ex.h"
 #include "track_store.h"
 
 using tsnx::Retention;
@@ -17,17 +16,6 @@ using tsnx::TrackStore;
 namespace {
 int16_t Pattern(int64_t frame) { return static_cast<int16_t>((frame * 7) % 30011); }
 
-std::vector<uint8_t> ReadFile(const std::string& path) {
-  std::vector<uint8_t> v;
-  FILE* f = std::fopen(path.c_str(), "rb");
-  if (!f) return v;
-  std::fseek(f, 0, SEEK_END);
-  v.resize(static_cast<size_t>(std::ftell(f)));
-  std::fseek(f, 0, SEEK_SET);
-  if (std::fread(v.data(), 1, v.size(), f) != v.size()) v.clear();
-  std::fclose(f);
-  return v;
-}
 }  // namespace
 
 TEST(StoreUnplayedRefusesWritesPastAheadLimit) {
@@ -103,45 +91,6 @@ TEST(StoreAllSpillsAndReloadsExactly) {
   struct stat st{};
   CHECK_MSG(stat(path.c_str(), &st) != 0, "spill file not deleted");
   std::filesystem::remove_all(dir);
-}
-
-TEST(StoreMp3FarSeekMatchesFullDecode) {
-  const auto bytes =
-      ReadFile(std::string(TSNX_FIXTURES) + "/shine_24k_mono_64k.mp3");
-  CHECK(!bytes.empty());
-  mp3dec_ex_t full;
-  CHECK_EQ(mp3dec_ex_open_buf(&full, bytes.data(), bytes.size(),
-                              MP3D_SEEK_TO_SAMPLE),
-           0);
-  std::vector<int16_t> ref(full.samples);
-  CHECK_EQ(mp3dec_ex_read(&full, ref.data(), ref.size()), ref.size());
-  const int ch = full.info.channels;
-  mp3dec_ex_close(&full);
-
-  StoreLimits l;
-  l.ahead_seconds = 2;
-  l.behind_seconds = 1;
-  auto s = TrackStore::OpenMp3(bytes.data(), bytes.size(), l);
-  CHECK(s != nullptr);
-  if (!s) return;
-  CHECK_EQ(s->sample_rate(), 24000);
-  CHECK(s->ended());
-  CHECK_EQ(s->written(), static_cast<int64_t>(ref.size()) / ch);
-  Retirer r;
-  std::mt19937 rng(7);
-  std::vector<int16_t> out(2400 * ch);
-  int exact = 0;
-  for (int i = 0; i < 40; ++i) {
-    const int64_t pos = rng() % (s->written() - 2400);
-    s->Maintain(pos, r);
-    r.Reclaim();
-    const int64_t got = s->Read(pos, out.data(), 2400);
-    if (got == 2400 &&
-        std::memcmp(out.data(), ref.data() + pos * ch, 2400 * ch * 2) == 0)
-      ++exact;
-  }
-  CHECK_EQ(exact, 40);
-  CHECK(s->ResidentChunks() <= 5);
 }
 
 // Web (ADR D11): an external store frees complete chunks outside the window,

@@ -129,14 +129,32 @@ external int tsnxTrackCreate(
 );
 
 @Native<
-  Int32 Function(Pointer<TsnxEngine>, Pointer<Uint8>, Int64, Pointer<Int32>)
->(symbol: 'tsnx_track_create_mp3')
-external int tsnxTrackCreateMp3(
+  Int32 Function(Pointer<TsnxEngine>, Int32, Int32, Int64, Pointer<Int32>)
+>(symbol: 'tsnx_track_create_source')
+external int tsnxTrackCreateSource(
   Pointer<TsnxEngine> e,
-  Pointer<Uint8> data,
-  int size,
+  int rate,
+  int channels,
+  int frames,
   Pointer<Int32> outId,
 );
+
+@Native<
+  Int32 Function(Pointer<TsnxEngine>, Int32, Int64, Pointer<Int16>, Int64)
+>(symbol: 'tsnx_track_deliver', isLeaf: true)
+external int tsnxTrackDeliver(
+  Pointer<TsnxEngine> e,
+  int id,
+  int index,
+  Pointer<Int16> pcm,
+  int frames,
+);
+
+@Native<Int32 Function(Pointer<TsnxEngine>, Int32)>(
+  symbol: 'tsnx_track_fail',
+  isLeaf: true,
+)
+external int tsnxTrackFail(Pointer<TsnxEngine> e, int id);
 
 @Native<Int64 Function(Pointer<TsnxEngine>, Int32, Pointer<Int16>, Int64)>(
   symbol: 'tsnx_track_write',

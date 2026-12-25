@@ -41,13 +41,14 @@ typedef struct tsnx_engine tsnx_engine;
 #define TSNX_WRITE_ENDED -102
 #define TSNX_WRITE_IO_ERROR -103
 
-// Notify kinds. 1..6 are track events: id = track id.
+// Notify kinds. 1..7 are track events: id = track id.
 #define TSNX_NOTIFY_STARTED 1
 #define TSNX_NOTIFY_STARVED 2
 #define TSNX_NOTIFY_RESUMED 3
 #define TSNX_NOTIFY_ENDED 4
 #define TSNX_NOTIFY_FAILED 5
 #define TSNX_NOTIFY_FLUSHED 6  // value: cut position, source frames
+#define TSNX_NOTIFY_NEED_CHUNK 7  // value: chunk index (source tracks)
 #define TSNX_NOTIFY_CAPTURE_READY 100
 #define TSNX_NOTIFY_REQUEST_DONE 101  // id: request id, value: result
 #define TSNX_NOTIFY_DEVICES_CHANGED 102
@@ -146,8 +147,18 @@ TSNX_EXPORT int32_t tsnx_engine_clock_state(tsnx_engine* e, double* applied_ppm,
 TSNX_EXPORT int32_t tsnx_track_create(tsnx_engine* e, int32_t rate,
                                       int32_t channels, int32_t retention,
                                       int32_t* out_id);
-TSNX_EXPORT int32_t tsnx_track_create_mp3(tsnx_engine* e, const uint8_t* data,
-                                          int64_t size, int32_t* out_id);
+// A track of `frames` frames that the caller has, for example compressed. The
+// engine keeps only the audio around the playhead. It sends
+// TSNX_NOTIFY_NEED_CHUNK for each 1 s chunk that it needs, and the caller
+// answers with tsnx_track_deliver (the last chunk is shorter), or with
+// tsnx_track_fail if it cannot read the audio.
+TSNX_EXPORT int32_t tsnx_track_create_source(tsnx_engine* e, int32_t rate,
+                                             int32_t channels, int64_t frames,
+                                             int32_t* out_id);
+TSNX_EXPORT int32_t tsnx_track_deliver(tsnx_engine* e, int32_t id,
+                                       int64_t index, const int16_t* pcm,
+                                       int64_t frames);  // leaf
+TSNX_EXPORT int32_t tsnx_track_fail(tsnx_engine* e, int32_t id);  // leaf
 TSNX_EXPORT int64_t tsnx_track_write(tsnx_engine* e, int32_t id,
                                      const int16_t* pcm,
                                      int64_t frames);  // leaf

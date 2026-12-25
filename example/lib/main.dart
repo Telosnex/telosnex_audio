@@ -3,9 +3,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:telosnex_audio/telosnex_audio.dart';
+
+import 'speech.dart';
 
 void main() => runApp(const MaterialApp(home: ExamplePage()));
 
@@ -37,8 +38,7 @@ class _ExamplePageState extends State<ExamplePage> {
       return;
     }
     final engine = await TelosnexAudio.open();
-    final mp3 = await rootBundle.load('assets/speech.mp3');
-    final track = await engine.createMp3Track(mp3.buffer.asUint8List());
+    final track = await createSpeechTrack(engine);
     _capture = engine.capture.listen((f) {
       var e = 0.0;
       for (final s in f.pcm) {

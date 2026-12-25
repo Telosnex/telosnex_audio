@@ -22,8 +22,6 @@ void main() {
   });
 
   engineCases(
-    readFixture: (name) async =>
-        File('native_test/fixtures/$name').readAsBytesSync(),
     () => TelosnexAudio.open(
       device: const ManualDevice(
         channels: 1,

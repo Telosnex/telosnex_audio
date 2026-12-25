@@ -1,5 +1,6 @@
 // Engine cases that run on every platform: on the VM through FFI
 // (engine_test.dart) and in Chrome through WebAssembly (web_engine_test.dart).
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -73,11 +74,7 @@ double pct(List<double> v, double p) {
 int pattern(int frame) => (frame * 7) % 30011;
 
 /// [open] gives an engine with `ManualDevice(channels: 1, delay: 40 ms)`.
-/// [readFixture] reads a file from native_test/fixtures.
-void engineCases(
-  Future<AudioEngine> Function() open, {
-  required Future<Uint8List> Function(String name) readFixture,
-}) {
+void engineCases(Future<AudioEngine> Function() open) {
   late AudioEngine engine;
 
   setUp(() async {
@@ -302,30 +299,86 @@ void engineCases(
     }
   });
 
-  test('MP3 track: format, duration, seek, and play to the end', () async {
-    final bytes = await readFixture('shine_24k_mono_64k.mp3');
-    final t = await engine.createMp3Track(bytes);
-    expect(t.format, const PcmFormat(sampleRate: 24000, channels: 1));
-    final d = t.state.duration!;
-    expect(d.inMilliseconds, inInclusiveRange(16500, 16700));
+  test('a source track reads around the playhead, past 2 hours', () async {
+    const rate = 48000;
+    const frames = 3 * 60 * 60 * rate + 100;
+    final reads = <int>[];
+    final t = engine.createSourceTrack(
+      const PcmFormat(sampleRate: rate, channels: 1),
+      frames: frames,
+      read: (frame, count) async {
+        reads.add(frame ~/ rate);
+        return Int16List.fromList([
+          for (var i = 0; i < count; i++) pattern(frame + i),
+        ]);
+      },
+    );
+    expect(t.state.duration!.inHours, 3);
+    expect(() => t.write(Int16List(10)), throwsStateError);
+    const start = 2 * 60 * 60 + 1800;
     t
-      ..seek(d - const Duration(seconds: 1))
-      ..setRate(1.5)
+      ..seek(const Duration(seconds: start))
       ..play();
+    final out = await renderUntil(
+      engine,
+      () =>
+          t.state.status == TrackStatus.playing &&
+          t.state.positionFrames > start * rate + 4800,
+    );
+    expect(t.state.status, TrackStatus.playing);
+    final first = out.indexWhere((v) => v != 0);
+    for (var i = 480; i < 2400; i++) {
+      expect(out[first + i], pattern(start * rate + i), reason: 'sample $i');
+    }
+    // Only the windows at the start and at the target, never all of it.
+    expect(reads.length, lessThan(130));
+
+    t.seek(const Duration(hours: 3));
     await renderUntil(engine, () => t.state.status == TrackStatus.ended);
     expect(t.state.status, TrackStatus.ended);
-    expect(t.state.position, d);
   });
 
-  test('an MP3 that does not decode is refused', () async {
-    await expectLater(
-      engine.createMp3Track(Uint8List.fromList(List.filled(4096, 7))),
+  test('a source track fails when its reader does', () async {
+    const fmt = PcmFormat(sampleRate: 24000, channels: 2);
+    for (final read in <PcmReader>[
+      (_, _) async => throw StateError('no audio'),
+      (_, count) async => Int16List(count), // half of the samples
+    ]) {
+      final t = engine.createSourceTrack(fmt, frames: 48000, read: read);
+      final events = <TrackEvent>[];
+      t.events.listen(events.add);
+      t.play();
+      await renderUntil(engine, () => t.state.status == TrackStatus.failed);
+      await settle();
+      expect(t.state.status, TrackStatus.failed);
+      expect(events.whereType<TrackFailed>(), hasLength(1));
+      await t.dispose();
+    }
+    expect(
+      () => engine.createSourceTrack(
+        fmt,
+        frames: 0,
+        read: (_, count) async => Int16List(count),
+      ),
       throwsA(isA<AudioEngineException>()),
     );
-    // The refused open does not hold a slot.
-    const fmt = PcmFormat(sampleRate: 16000, channels: 1);
-    for (var i = 0; i < 8; i++) {
-      engine.createTrack(fmt);
-    }
+  });
+
+  test('dispose and close during a read are safe', () async {
+    const fmt = PcmFormat(sampleRate: 24000, channels: 1);
+    final gate = Completer<Int16List>();
+    final disposed = engine.createSourceTrack(
+      fmt,
+      frames: 24000,
+      read: (_, _) => gate.future,
+    );
+    engine
+      ..createSourceTrack(fmt, frames: 24000, read: (_, _) => gate.future)
+      ..renderManual(2);
+    await settle();
+    await disposed.dispose();
+    await engine.close();
+    gate.complete(Int16List(24000));
+    await settle();
   });
 }

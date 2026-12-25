@@ -6,7 +6,6 @@
 // capture must fail before it reaches the device.
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:telosnex_audio/telosnex_audio.dart';
@@ -25,14 +24,6 @@ void main() {
   });
 
   engineCases(
-    readFixture: (name) async {
-      // assets/speech.mp3 is native_test/fixtures/shine_24k_mono_64k.mp3.
-      if (name != 'shine_24k_mono_64k.mp3') {
-        throw ArgumentError('No asset for fixture $name');
-      }
-      final data = await rootBundle.load('assets/speech.mp3');
-      return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
-    },
     () => TelosnexAudio.open(
       device: const ManualDevice(
         channels: 1,

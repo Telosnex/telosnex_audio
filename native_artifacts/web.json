@@ -1,29 +1,29 @@
 {
   "schema": 1,
-  "sourceKey": "5066b14b644f1ae19ebe0045bef08576e2631def458446f4903781d484a37901",
-  "release": "https://github.com/Telosnex/telosnex_audio/releases/tag/native-5066b14b644f1ae1",
+  "sourceKey": "574639e438ea387c2f235398c6304c05e69b3134b914b516b18dd285f67864fb",
+  "release": "https://github.com/Telosnex/telosnex_audio/releases/tag/native-574639e438ea387c",
   "runner": "ubuntu-24.04, emscripten/emsdk@sha256:67df07bc59f86685818fa801d340b54e576fe4276cfd3bcfc4da61d564217737",
   "toolchain": "Emscripten 5.0.0 (a7c5deabd7c88ba1c38ebe988112256775f944c6)",
-  "webVersion": "b568e9a16f87b7fa",
+  "webVersion": "2e08880186a736c7",
   "files": [
     {
       "name": "telosnex_audio.wasm",
-      "sha256": "b93d1eb7786e9a836dd2444b3d2bc859ba0835b3a2a82a22a22d25df463107dd",
-      "bytes": 90994,
+      "sha256": "37ed0e4670d1bc7761bd756cad51f1218721d315464f40c591aa5cc374ea34f9",
+      "bytes": 53090,
       "source": "release",
-      "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-5066b14b644f1ae1/web-telosnex_audio.wasm.gz",
-      "downloadSha256": "3845be65dcc3a29e76c8170fc5ed94507941821c64275bf5a359117cb51fe4d0"
+      "url": "https://github.com/Telosnex/telosnex_audio/releases/download/native-574639e438ea387c/web-telosnex_audio.wasm.gz",
+      "downloadSha256": "7abd9e3c30c63493025da48aae4872aa2b1dd197307c774b065b7429d8fed0b8"
     },
     {
       "name": "telosnex_audio_storage.js",
-      "sha256": "f798cdf42ac64e2037ac945c2804457cb069203c374d12b35a690422dc8c4b7f",
-      "bytes": 6528,
+      "sha256": "f4ea5c6a9ceb8aefc5a0ce1d63b6570971896f76157b78942c6d7131ad2cd1e6",
+      "bytes": 4851,
       "source": "lib/web/telosnex_audio_storage.js"
     },
     {
       "name": "telosnex_audio_worklet.js",
-      "sha256": "df9e1ec16e34267e8103cd7774899faabfba973a2f54afefa52f540c8a9afd27",
-      "bytes": 11129,
+      "sha256": "359df8d2e95273bee641288f2a105a023779664ca9aed3c7ee76af16d748fd5e",
+      "bytes": 11482,
       "source": "lib/web/telosnex_audio_worklet.js"
     }
   ]

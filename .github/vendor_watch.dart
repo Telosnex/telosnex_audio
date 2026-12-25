@@ -11,8 +11,8 @@
 //     them are listed, but are not an update);
 //   - a webrtc-sdk milestone branch (mNNN_release) newer than both the
 //     pinned branch and webrtc.watch.seen_milestone;
-//   - commits on the default branch of Sonic or minimp3 after the pin that
-//     change their vendored files;
+//   - commits on the default branch of Sonic after the pin that
+//     change its vendored files;
 //   - a Chromium third_party pin that is not the one in DEPS at the
 //     pinned WebRTC commit.
 //
@@ -140,8 +140,8 @@ Future<void> main(List<String> args) async {
     );
   }
 
-  // Sonic and minimp3 follow their default branch.
-  for (final name in ['sonic', 'minimp3']) {
+  // Sonic follows its default branch.
+  for (final name in ['sonic']) {
     final source = manifest[name] as Map<String, dynamic>;
     final repo = gitHubRepo(source['url'] as String);
     final sourcePin = source['commit'] as String;
@@ -176,8 +176,8 @@ Future<void> main(List<String> args) async {
         Alert(
           '$name has ${relevant.length} new commit(s) that change vendored '
               'files',
-          'Pin: ${_short(sourcePin)}. Update it (VENDORING.md, "Update '
-              'Sonic or minimp3").\n${relevant.join('\n')}',
+          'Pin: ${_short(sourcePin)}. Update it (VENDORING.md, '
+              '"Update Sonic").\n${relevant.join('\n')}',
         ),
       );
     }

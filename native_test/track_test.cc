@@ -330,38 +330,67 @@ TEST(EngineDeletesStaleSpillAtOpen) {
   std::filesystem::remove_all(dir);
 }
 
-TEST(Mp3TrackPlaysToEnd) {
-  std::vector<uint8_t> bytes;
-  {
-    FILE* f = std::fopen(TSNX_FIXTURES "/shine_48k_stereo_128k.mp3", "rb");
-    CHECK(f != nullptr);
-    if (!f) return;
-    std::fseek(f, 0, SEEK_END);
-    bytes.resize(static_cast<size_t>(std::ftell(f)));
-    std::fseek(f, 0, SEEK_SET);
-    CHECK_EQ(std::fread(bytes.data(), 1, bytes.size(), f), bytes.size());
-    std::fclose(f);
-  }
-  Harness h(0, 2);
+// A source track asks for the chunks around the playhead, plays what it gets,
+// and starves (not silence) until a chunk that it needs arrives.
+TEST(SourceTrackAsksForChunksAndPlays) {
+  constexpr int kRate = 48000;
+  constexpr int64_t kSeconds = 3 * 60 * 60;  // past the 2 h of a written track
+  const int64_t frames = kSeconds * kRate + 480;
+  Harness h(0, 1);
   int32_t id = -1;
-  CHECK_EQ(tsnx_track_create_mp3(h.e, bytes.data(),
-                                 static_cast<int64_t>(bytes.size()), &id),
-           0);
-  int32_t rate = 0, ch = 0;
-  tsnx_track_format(h.e, id, &rate, &ch);
-  CHECK_EQ(rate, 48000);
-  CHECK_EQ(ch, 2);
-  const auto s0 = h.State(id);
-  CHECK(s0.duration >= 8 * 48000 && s0.duration < 9 * 48000);
-  tsnx_track_set_rate(h.e, id, 3.0);
+  CHECK_EQ(tsnx_track_create_source(h.e, kRate, 1, frames, &id), 0);
+  auto sample = [](int64_t f) { return static_cast<int16_t>(f % 30000 + 1); };
+  size_t seen = 0;
+  auto serve = [&] {
+    std::vector<int16_t> pcm;
+    int served = 0;
+    for (; seen < Events().size(); ++seen) {
+      const auto ev = Events()[seen];
+      if (ev.kind != TSNX_NOTIFY_NEED_CHUNK || ev.id != id) continue;
+      const int64_t start = ev.value * kRate;
+      pcm.resize(static_cast<size_t>(std::min<int64_t>(kRate, frames - start)));
+      for (size_t i = 0; i < pcm.size(); ++i)
+        pcm[i] = sample(start + static_cast<int64_t>(i));
+      CHECK_EQ(tsnx_track_deliver(h.e, id, ev.value, pcm.data(),
+                                  static_cast<int64_t>(pcm.size())),
+               0);
+      ++served;
+    }
+    return served;
+  };
+  CHECK_EQ(h.State(id).duration, frames);
+  CHECK_EQ(tsnx_track_write(h.e, id, std::vector<int16_t>(10).data(), 10),
+           TSNX_WRITE_ENDED);
+
+  // Near the end: 30 chunks behind, and the ones that are left ahead.
+  const int64_t target = frames - 2 * kRate;
+  tsnx_track_seek(h.e, id, target);
   tsnx_track_play(h.e, id);
   std::vector<int16_t> out;
-  h.Render(320, &out);
-  int peak = 0;
-  for (int16_t v : out) peak = std::max(peak, std::abs(v));
-  CHECK(peak > 1000);
+  h.Render(2, &out);
+  for (int16_t v : out) CHECK_EQ(v, 0);
+  CHECK(serve() >= 32);
+  out.clear();
+  h.Render(1, &out);
+  h.Render(1, &out);
+  const int64_t first = h.State(id).mixer_position - 480;
+  CHECK_EQ(out[480 + 470], sample(first + 470));
+  for (int i = 0; i < 230; ++i) {
+    serve();
+    h.Render(1);
+  }
   CHECK_EQ(h.State(id).status, 4);
   CHECK_EQ(h.Count(TSNX_NOTIFY_ENDED, id), 1);
+
+  // The caller cannot read it: the track fails.
+  int32_t bad = -1;
+  CHECK_EQ(tsnx_track_create_source(h.e, kRate, 2, 100, &bad), 0);
+  tsnx_track_play(h.e, bad);
+  CHECK_EQ(tsnx_track_fail(h.e, bad), 0);
+  h.Render(2);
+  CHECK_EQ(h.State(bad).status, 5);
+  CHECK(tsnx_track_create_source(h.e, kRate, 1, 0, &bad) < 0);
+  CHECK(tsnx_track_create_source(h.e, 44123, 1, 10, &bad) < 0);
 }
 
 // I10: after an output restart, playback continues from the heard position.

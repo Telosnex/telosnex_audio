@@ -36,10 +36,7 @@ const _cxxSources = [
   '$_webrtc/common_audio/resampler/sinc_resampler.cc',
   '$_webrtc/rtc_base/memory/aligned_malloc.cc',
 ];
-const _cSources = [
-  'src/third_party_impl/sonic_impl.c',
-  'src/third_party_impl/minimp3_impl.c',
-];
+const _cSources = ['src/third_party_impl/sonic_impl.c'];
 
 const _flags = [
   '-O3',
@@ -49,7 +46,6 @@ const _flags = [
   '-I$_webrtc',
   '-I$_webrtc/third_party/abseil-cpp',
   '-Ithird_party/sonic',
-  '-Ithird_party/minimp3',
 ];
 const _cxxFlags = ['-std=c++20', '-fno-exceptions'];
 const _linkFlags = [

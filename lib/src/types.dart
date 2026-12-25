@@ -331,6 +331,10 @@ abstract interface class Track {
   Future<void> dispose();
 }
 
+/// Reads [count] frames of interleaved PCM16 from [frame]. The result has
+/// exactly [count] frames.
+typedef PcmReader = Future<Int16List> Function(int frame, int count);
+
 /// The engine: device, echo cancellation, mixer, tracks, and capture.
 abstract interface class AudioEngine {
   /// The engine clock in nanoseconds; the same clock as
@@ -338,7 +342,19 @@ abstract interface class AudioEngine {
   int nowNs();
 
   Track createTrack(PcmFormat format, {Retention retention = Retention.all});
-  Future<Track> createMp3Track(Uint8List mp3);
+
+  /// A track of [frames] frames whose audio [read] gives on demand, for
+  /// example from a decoder. The engine keeps about 30 s on each side of the
+  /// playhead in memory and nothing on disk, so the track can be long.
+  /// [Track.seek] works on the whole track; [Track.write] throws.
+  ///
+  /// Reads run one at a time, nearest to the playhead first. If one fails,
+  /// the track fails ([TrackFailed]).
+  Track createSourceTrack(
+    PcmFormat format, {
+    required int frames,
+    required PcmReader read,
+  });
 
   Future<void> startCapture(CaptureConfig config);
   Future<void> stopCapture();

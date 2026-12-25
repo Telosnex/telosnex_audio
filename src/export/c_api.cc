@@ -192,10 +192,20 @@ TSNX_EXPORT int32_t tsnx_track_create(tsnx_engine* e, int32_t rate,
                            static_cast<tsnx::Retention>(retention), out_id);
 }
 
-TSNX_EXPORT int32_t tsnx_track_create_mp3(tsnx_engine* e, const uint8_t* data,
-                                          int64_t size, int32_t* out_id) {
-  if (!E(e) || !data || size <= 0 || !out_id) return TSNX_ERR_INVALID_ARGUMENT;
-  return E(e)->CreateMp3Track(data, static_cast<size_t>(size), out_id);
+TSNX_EXPORT int32_t tsnx_track_create_source(tsnx_engine* e, int32_t rate,
+                                             int32_t channels, int64_t frames,
+                                             int32_t* out_id) {
+  if (!E(e) || !out_id) return TSNX_ERR_INVALID_ARGUMENT;
+  return E(e)->CreateSourceTrack(rate, channels, frames, out_id);
+}
+TSNX_EXPORT int32_t tsnx_track_deliver(tsnx_engine* e, int32_t id,
+                                       int64_t index, const int16_t* pcm,
+                                       int64_t frames) {
+  if (!E(e) || !pcm || frames <= 0) return TSNX_ERR_INVALID_ARGUMENT;
+  return E(e)->DeliverChunk(id, index, pcm, frames);
+}
+TSNX_EXPORT int32_t tsnx_track_fail(tsnx_engine* e, int32_t id) {
+  return E(e) ? E(e)->FailTrack(id) : TSNX_ERR_INVALID_ARGUMENT;
 }
 
 TSNX_EXPORT int64_t tsnx_track_write(tsnx_engine* e, int32_t id,

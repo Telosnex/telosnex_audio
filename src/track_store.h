@@ -7,10 +7,10 @@
 //
 // Retention `.unplayed` frees chunks more than one chunk behind the playhead
 // and refuses writes more than 30 s ahead. Retention `.all` keeps a backing store so seek works
-// on the whole track: a spill file for streamed PCM, or the MP3 bytes.
+// on the whole track: a spill file.
 //
-// An external store (web) has its backing store outside: the host keeps a
-// copy of every write, or the MP3 bytes. Maintain() asks for the chunks it
+// An external store has its backing store outside: a source track's reader,
+// or, on web, the host's copy of every write. Maintain() asks for the chunks it
 // lacks inside the window (TakeRequests), and the host gives them back
 // (Deliver), possibly much later.
 #ifndef TSNX_TRACK_STORE_H_
@@ -46,12 +46,8 @@ class TrackStore {
   // Streamed PCM16 store. `spill_path` is used only for Retention::kAll.
   TrackStore(int sample_rate, int channels, Retention retention,
              std::string spill_path, StoreLimits limits = {});
-  // MP3 store over a copy of `data`. Returns null if the data does not
-  // decode or the format is not supported.
-  static std::unique_ptr<TrackStore> OpenMp3(const uint8_t* data, size_t size,
-                                             StoreLimits limits = {});
   // Retention::kAll store with an external backing store. `frames` >= 0: the
-  // whole track exists there already (MP3) and no chunk is in memory yet.
+  // whole track exists there already (a source track) and no chunk is in memory yet.
   // `frames` < 0: streamed; writes come here and to the host.
   static std::unique_ptr<TrackStore> External(int sample_rate, int channels,
                                               int64_t frames,
@@ -61,7 +57,6 @@ class TrackStore {
   int sample_rate() const { return rate_; }
   int channels() const { return channels_; }
   Retention retention() const { return retention_; }
-  bool is_mp3() const { return mp3_ != nullptr; }
   bool external() const { return external_; }
 
   // Writer thread. Returns frames written (all of them) or a StoreError.
@@ -135,11 +130,6 @@ class TrackStore {
   mutable std::mutex mu_;
   std::vector<uint8_t> spilled_;  // .all PCM: chunk is in the spill file
   int spill_fd_ = -1;
-
-  std::vector<uint8_t> mp3_bytes_;
-  struct Mp3;
-  Mp3* mp3_ = nullptr;
-  std::vector<int16_t> mp3_scratch_;
 
   bool external_ = false;
   std::vector<uint8_t> requested_;  // external: index asked, not delivered

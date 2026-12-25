@@ -19,6 +19,7 @@ import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
 
+import 'source_feed.dart';
 import 'types.dart';
 import 'web_runtime.g.dart';
 
@@ -138,6 +139,7 @@ const _kFlush = 5;
 const _kMaxTracks = 8;
 const _kAheadSeconds = 30;
 const _kMaxSeconds = 2 * 60 * 60;
+const _kMaxSourceSeconds = 1000 * 60 * 60;
 
 String _errorText(int code) => switch (code) {
   -1 => 'invalid argument',
@@ -201,7 +203,6 @@ final class _WebEngine implements AudioEngine {
       '${math.Random().nextInt(1 << 30)}';
 
   final Map<int, _WebTrack> _tracks = {};
-  final Map<int, Completer<JSObject>> _mp3Opens = {};
   int _nextId = 1;
   bool _closed = false;
   int _lastTickNs = 0;
@@ -257,10 +258,7 @@ final class _WebEngine implements AudioEngine {
 
     final worker = web.Worker(_assetUrl('telosnex_audio_storage.js').toJS);
     _worker = worker;
-    worker.onmessage = ((web.MessageEvent e) {
-      _onStorage(e.data! as JSObject);
-    }).toJS;
-    worker.postMessage(_msg('init', {'wasm': wasm, 'session': _session}));
+    worker.postMessage(_msg('init', {'session': _session}));
     final channel = web.MessageChannel();
     worker.postMessage(
       _msg('port', {'port': channel.port2}),
@@ -271,7 +269,7 @@ final class _WebEngine implements AudioEngine {
     if (manual != null) {
       await _loadCoreScript();
       final module = await _wasmCompile(wasm).toDart;
-      final post = ((JSObject m, JSAny? _) => _onCore(m)).toJS;
+      final post = ((JSObject m, [JSAny? _]) => _onCore(m)).toJS;
       _core = (globalContext['TsnxCore']! as JSFunction).callAsConstructor(
         module,
         post,
@@ -543,6 +541,8 @@ final class _WebEngine implements AudioEngine {
         for (var i = 0; i + 3 <= e.length; i += 3) {
           _onEvent(e[i].toInt(), e[i + 1].toInt(), e[i + 2].toInt());
         }
+      case 'need':
+        _tracks[m.id.toInt()]?._feed?.need((m['k']! as JSNumber).toDartInt);
       case 'cap':
         if (!_capture.hasListener) return;
         _capture.add(
@@ -582,11 +582,6 @@ final class _WebEngine implements AudioEngine {
     }
   }
 
-  void _onStorage(JSObject raw) {
-    final m = raw as _Message;
-    if (m.t == 'mp3') _mp3Opens.remove(m.id.toInt())?.complete(m);
-  }
-
   // ---- AudioEngine ----
 
   @override
@@ -606,9 +601,16 @@ final class _WebEngine implements AudioEngine {
   Duration get outputDelay =>
       _manual?.delay ?? Duration(microseconds: (_latencySeconds * 1e6).round());
 
+  static void _checkFormat(PcmFormat format, String what) {
+    final rate = format.sampleRate;
+    if (rate < 8000 || rate > 48000 || rate % 100 != 0) {
+      throw AudioEngineException(-5, '$what: ${_errorText(-5)}');
+    }
+  }
+
   int _reserveId() {
     _checkOpen();
-    if (_tracks.length + _mp3Opens.length >= _kMaxTracks) {
+    if (_tracks.length >= _kMaxTracks) {
       throw AudioEngineException(-2, 'createTrack: ${_errorText(-2)}');
     }
     return _nextId++;
@@ -617,10 +619,8 @@ final class _WebEngine implements AudioEngine {
   @override
   Track createTrack(PcmFormat format, {Retention retention = Retention.all}) {
     _checkOpen();
+    _checkFormat(format, 'createTrack');
     final rate = format.sampleRate;
-    if (rate < 8000 || rate > 48000 || rate % 100 != 0) {
-      throw AudioEngineException(-5, 'createTrack: ${_errorText(-5)}');
-    }
     final id = _reserveId();
     final all = retention == Retention.all;
     _send(
@@ -638,30 +638,46 @@ final class _WebEngine implements AudioEngine {
   }
 
   @override
-  Future<Track> createMp3Track(Uint8List mp3) async {
-    final id = _reserveId();
-    final done = Completer<JSObject>();
-    _mp3Opens[id] = done;
-    final bytes = Uint8List.fromList(mp3).buffer.toJS;
-    _toStorage(_msg('mp3', {'id': id, 'bytes': bytes}), [bytes]);
-    final reply = await done.future;
-    _checkOpen();
-    if (reply.has('error')) {
-      throw AudioEngineException(-5, 'createMp3Track: ${_errorText(-5)}');
+  Track createSourceTrack(
+    PcmFormat format, {
+    required int frames,
+    required PcmReader read,
+  }) {
+    _checkFormat(format, 'createSourceTrack');
+    if (frames <= 0 || frames > _kMaxSourceSeconds * format.sampleRate) {
+      throw AudioEngineException(-1, 'createSourceTrack: ${_errorText(-1)}');
     }
-    final rate = (reply['rate']! as JSNumber).toDartInt;
-    final channels = (reply['ch']! as JSNumber).toDartInt;
-    final frames = (reply['frames']! as JSNumber).toDartDouble.round();
+    final id = _reserveId();
+    final track = _WebTrack(this, id, format, Retention.all, frames);
+    _tracks[id] = track;
+    track._feed = SourceFeed(
+      format: format,
+      frames: frames,
+      read: read,
+      playhead: () => track._words?[7].toInt() ?? 0,
+      deliver: (index, pcm) {
+        final copy = Int16List.fromList(pcm).toJS;
+        _send(
+          _msg('deliver', {
+            'id': id,
+            'k': index,
+            'ch': format.channels,
+            'pcm': copy,
+          }),
+          [_bufferOf(copy)],
+        );
+      },
+      fail: (_) => _send(_msg('fail', {'id': id})),
+    );
     _send(
-      _msg('whole', {'id': id, 'rate': rate, 'ch': channels, 'frames': frames}),
+      _msg('source', {
+        'id': id,
+        'rate': format.sampleRate,
+        'ch': format.channels,
+        'frames': frames,
+      }),
     );
-    return _tracks[id] = _WebTrack(
-      this,
-      id,
-      PcmFormat(sampleRate: rate, channels: channels),
-      Retention.all,
-      frames,
-    );
+    return track;
   }
 
   @override
@@ -894,10 +910,6 @@ final class _WebEngine implements AudioEngine {
       t._closeLocal();
     }
     _tracks.clear();
-    for (final c in _mp3Opens.values) {
-      c.completeError(StateError('AudioEngine closed'));
-    }
-    _mp3Opens.clear();
     _closeMic();
     _toStorage(_msg('close'));
     _worker = null;
@@ -930,6 +942,7 @@ final class _WebTrack implements Track {
   final StreamController<TrackEvent> _events =
       StreamController<TrackEvent>.broadcast();
   final List<Completer<Duration>> _flushes = [];
+  SourceFeed? _feed;
   int _written;
   bool _ended;
   bool _disposed = false;
@@ -1089,6 +1102,7 @@ final class _WebTrack implements Track {
   void _closeLocal() {
     if (_disposed) return;
     _disposed = true;
+    _feed?.close();
     for (final c in _flushes) {
       c.completeError(StateError('Track disposed before flush applied'));
     }
@@ -1101,7 +1115,7 @@ final class _WebTrack implements Track {
     if (_disposed) return;
     if (!_engine._closed) {
       _engine._send(_msg('dispose', {'id': id}));
-      if (_retention == Retention.all) {
+      if (_retention == Retention.all && _feed == null) {
         _engine._toStorage(_msg('dispose', {'id': id}));
       }
     }

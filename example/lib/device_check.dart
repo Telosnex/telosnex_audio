@@ -9,9 +9,10 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:telosnex_audio/telosnex_audio.dart';
+
+import 'speech.dart';
 
 // debugPrint reaches logcat on Android and the console on iOS.
 void log(String s) => debugPrint('TSNX_DEVICE: $s');
@@ -61,8 +62,7 @@ Future<void> run() async {
   );
   check(engine.outputs.first.id == 'default', 'outputs start with default');
 
-  final mp3 = await rootBundle.load('assets/speech.mp3');
-  final track = await engine.createMp3Track(mp3.buffer.asUint8List());
+  final track = await createSpeechTrack(engine);
   track
     ..setGain(0.15)
     ..play();
@@ -176,8 +176,7 @@ Future<void> androidRoutes(AudioEngine engine) async {
   check(outs.first == 'default' && ins.first == 'default', 'default first');
   check(outs.contains('speaker'), 'speaker listed');
 
-  final mp3 = await rootBundle.load('assets/speech.mp3');
-  final track = await engine.createMp3Track(mp3.buffer.asUint8List());
+  final track = await createSpeechTrack(engine);
   track
     ..setGain(0.15)
     ..play();
