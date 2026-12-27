@@ -1,3 +1,9 @@
+## 2.1.0
+
+- Web: `selectInput` during capture keeps the current microphone until the new one is open, and keeps it if the browser refuses the new one. A browser that cannot open two microphones at once closes the current one first and reopens it on failure.
+- Web: `stopCapture` ends a pending `startCapture` or `selectInput` at once, with the new error code `AudioEngineException.captureRevoked`. A microphone that the browser opens later is stopped and never connects.
+- Web: `startCapture` and `selectInput` no longer wait forever for a browser that does not answer `enumerateDevices` (seen in Firefox 158).
+
 ## 2.0.0
 
 - Breaking: `AudioEngine.createMp3Track` is gone, and with it the bundled minimp3. To play an MP3, give the PCM of a decoder to the new `createSourceTrack`, or write it to a `createTrack` track.

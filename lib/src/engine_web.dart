@@ -108,6 +108,11 @@ Future<(web.MediaStream?, String?)> _getUserMedia(
 bool _isPermissionError(String? name) =>
     name == 'NotAllowedError' || name == 'SecurityError';
 
+/// The device could not start, which can mean that the browser does not open
+/// a second microphone next to the current one.
+bool _isBusyError(String? name) =>
+    name == 'NotReadableError' || name == 'AbortError';
+
 Future<AudioEngine> openEngine({
   required EngineDevice device,
   required AudioProcessingConfig processing,
@@ -149,6 +154,7 @@ String _errorText(int code) => switch (code) {
   -5 => 'unsupported format',
   -6 => 'command queue full',
   -9 => 'no microphone permission',
+  AudioEngineException.captureRevoked => 'revoked',
   _ => 'error $code',
 };
 
@@ -172,6 +178,62 @@ JSObject _bufferOf(JSTypedArray a) => a.getProperty<JSObject>('buffer'.toJS);
 extension type _Message(JSObject _) implements JSObject {
   external String get t;
   external num get id;
+}
+
+/// A startCapture or selectInput that waits for the browser. getUserMedia
+/// cannot be cancelled, so revoke() ends the wait instead, and a microphone
+/// that opens later is stopped before it connects.
+final class _MicRequest {
+  _MicRequest(this.op);
+
+  /// 'startCapture' or 'selectInput'.
+  final String op;
+  final Completer<void> _revoked = Completer<void>();
+
+  /// The result of the request.
+  late final Future<void> done;
+
+  /// Completes with [done], without its error.
+  late final Future<void> settled;
+
+  bool get isStart => op == 'startCapture';
+  bool get isRevoked => _revoked.isCompleted;
+
+  void revoke() {
+    if (!isRevoked) _revoked.complete();
+  }
+
+  AudioEngineException get _error => AudioEngineException(
+    AudioEngineException.captureRevoked,
+    '$op: ${_errorText(AudioEngineException.captureRevoked)}',
+  );
+
+  /// Call after each await: a revoke can run before the caller continues.
+  void check() {
+    if (isRevoked) throw _error;
+  }
+
+  /// The result of [work], or the revoked error as soon as revoke() runs.
+  /// [discard] gets a result that arrives after that.
+  Future<T> wait<T>(Future<T> work, {void Function(T)? discard}) {
+    final result = Completer<T>();
+    work.then(
+      (value) {
+        if (isRevoked) {
+          discard?.call(value);
+        } else {
+          result.complete(value);
+        }
+      },
+      onError: (Object e, StackTrace st) {
+        if (!isRevoked) result.completeError(e, st);
+      },
+    );
+    _revoked.future.then((_) {
+      if (!result.isCompleted) result.completeError(_error);
+    });
+    return result.future;
+  }
 }
 
 final class _WebEngine implements AudioEngine {
@@ -229,7 +291,12 @@ final class _WebEngine implements AudioEngine {
       StreamController<RouteChange>.broadcast();
   web.MediaStream? _mic;
   web.MediaStreamAudioSourceNode? _micSource;
+  // The input of the open microphone, or of the next startCapture.
   String? _inputId;
+  // At most one request opens a microphone at a time.
+  _MicRequest? _micRequest;
+  // stopCapture() and close() increment it. Calls from before are revoked.
+  int _captureEpoch = 0;
   // The sink that setSinkId accepted; null: the default.
   String? _outputId;
   RouteChange? _published;
@@ -687,52 +754,123 @@ final class _WebEngine implements AudioEngine {
     if (rate < 8000 || rate > 48000 || rate % 100 != 0) {
       throw AudioEngineException(-1, 'startCapture: ${_errorText(-1)}');
     }
+    final epoch = _captureEpoch;
     _capturing = true;
     final ctx = _ctx;
-    if (ctx != null && _mic == null) {
-      try {
-        await _openMic(ctx);
-      } catch (_) {
-        _capturing = false;
-        rethrow;
+    while (ctx != null && _mic == null) {
+      final pending = _micRequest;
+      if (pending == null) {
+        await _runMicRequest('startCapture', (r) => _startMic(ctx, r));
+      } else if (pending.isStart) {
+        await pending.done;
+      } else {
+        // A switch that had to close the old microphone first.
+        await pending.settled;
       }
+      _checkEpoch(epoch, 'startCapture');
     }
     _send(_msg('capture', {'rate': rate}));
   }
 
-  Future<void> _openMic(web.AudioContext ctx) async {
+  Future<void> _startMic(web.AudioContext ctx, _MicRequest request) async {
+    final error = await _openMic(ctx, request, _inputId);
+    request.check();
+    if (error != null) {
+      _capturing = false;
+      throw _openError('startCapture', error);
+    }
+    await request.wait(_micChanged());
+  }
+
+  void _checkEpoch(int epoch, String op) {
+    if (epoch != _captureEpoch) throw _MicRequest(op)._error;
+  }
+
+  Future<void> _runMicRequest(
+    String op,
+    Future<void> Function(_MicRequest) body,
+  ) {
+    final request = _micRequest = _MicRequest(op);
+    Future<void> run() async {
+      try {
+        await body(request);
+      } finally {
+        if (identical(_micRequest, request)) _micRequest = null;
+      }
+    }
+
+    request.done = run();
+    request.settled = request.done.then((_) {}, onError: (Object _) {});
+    return request.done;
+  }
+
+  void _revokeMicRequest() {
+    _micRequest?.revoke();
+    _micRequest = null;
+  }
+
+  AudioEngineException _openError(String op, String name) =>
+      _isPermissionError(name)
+      ? AudioEngineException(
+          AudioEngineException.noMicrophonePermission,
+          '$op: no microphone permission',
+        )
+      : AudioEngineException(-4, '$op: getUserMedia: $name');
+
+  /// Opens [input] and connects it in place of the current microphone.
+  /// Returns null, or the name of the error; then the current microphone is
+  /// unchanged. Throws when [request] is revoked.
+  Future<String?> _openMic(
+    web.AudioContext ctx,
+    _MicRequest request,
+    String? input,
+  ) async {
     final audio = JSObject()
       ..['echoCancellation'] = _processing.echoCancellation.toJS
       ..['noiseSuppression'] = _processing.noiseSuppression.toJS
       ..['autoGainControl'] = _processing.autoGain.toJS;
-    final input = _inputId;
-    if (input != null && input != 'default') {
+    if (input != null) {
       audio['deviceId'] = (JSObject()..['exact'] = input.toJS);
     }
-    final (opened, error) = await _getUserMedia(
-      web.MediaStreamConstraints(audio: audio),
+    final (stream, error) = await request.wait(
+      _getUserMedia(web.MediaStreamConstraints(audio: audio)),
+      discard: (late) {
+        final stream = late.$1;
+        if (stream != null) _stopStream(stream);
+      },
     );
-    if (opened == null) {
-      throw _isPermissionError(error)
-          ? const AudioEngineException(
-              AudioEngineException.noMicrophonePermission,
-              'startCapture: no microphone permission',
-            )
-          : AudioEngineException(-4, 'startCapture: getUserMedia: $error');
+    if (stream == null) {
+      request.check();
+      return error ?? 'Error';
     }
-    final stream = opened;
-    if (_closed) {
+    if (request.isRevoked) {
       _stopStream(stream);
-      return;
+      request.check();
     }
+    final web.MediaStreamAudioSourceNode source;
+    try {
+      source = ctx.createMediaStreamSource(stream);
+      source.connect(_node!);
+    } catch (e) {
+      _stopStream(stream);
+      return '$e';
+    }
+    _closeMic();
     _mic = stream;
-    final source = ctx.createMediaStreamSource(stream);
     _micSource = source;
-    source.connect(_node!);
+    _inputId = input;
+    return null;
+  }
+
+  /// Device labels are visible after the permission. The microphone records
+  /// without them, so this waits only a moment: Firefox 158 can leave
+  /// enumerateDevices() without an answer (2026-12-26). A later answer still
+  /// updates the lists.
+  Future<void> _micChanged() async {
     unawaited(_resume());
-    // Device labels are visible after the permission.
-    await _refreshDevices();
-    _publishRoutes();
+    await _refreshDevices()
+        .then((_) => _publishRoutes())
+        .timeout(const Duration(milliseconds: 500), onTimeout: _publishRoutes);
   }
 
   void _closeMic() {
@@ -752,6 +890,8 @@ final class _WebEngine implements AudioEngine {
   @override
   Future<void> stopCapture() async {
     _checkOpen();
+    _captureEpoch++;
+    _revokeMicRequest();
     _capturing = false;
     _send(_msg('capture', {'rate': 0}));
     _closeMic();
@@ -839,13 +979,55 @@ final class _WebEngine implements AudioEngine {
   @override
   Future<void> selectInput(String deviceId) async {
     _checkOpen();
-    _inputId = deviceId == 'default' ? null : deviceId;
-    final ctx = _ctx;
-    if (ctx != null && _mic != null) {
-      _closeMic();
-      await _openMic(ctx);
+    final input = deviceId == 'default' ? null : deviceId;
+    final epoch = _captureEpoch;
+    while (_micRequest?.isStart ?? false) {
+      await _micRequest!.settled;
+      _checkEpoch(epoch, 'selectInput');
     }
-    _publishRoutes();
+    // The newest selection wins.
+    _revokeMicRequest();
+    final ctx = _ctx;
+    if (ctx == null || !_capturing) {
+      _inputId = input;
+      _publishRoutes();
+      return;
+    }
+    await _runMicRequest('selectInput', (r) => _switchMic(ctx, r, input));
+  }
+
+  Future<void> _switchMic(
+    web.AudioContext ctx,
+    _MicRequest request,
+    String? input,
+  ) async {
+    // The current microphone records until the new one is open.
+    var error = await _openMic(ctx, request, input);
+    request.check();
+    if (_mic != null && _isBusyError(error)) {
+      // Some browsers open one microphone at a time.
+      _closeMic();
+      error = await _openMic(ctx, request, input);
+      request.check();
+    }
+    if (error != null) {
+      final failure = _openError('selectInput', error);
+      if (_mic == null) {
+        final lost = await _openMic(ctx, request, _inputId);
+        request.check();
+        if (lost != null) {
+          // _capturing stays true: the next selectInput or startCapture
+          // opens a microphone again.
+          throw AudioEngineException(
+            failure.code,
+            '${failure.message}; the previous microphone did not reopen: $lost',
+          );
+        }
+        unawaited(_resume());
+      }
+      throw failure;
+    }
+    await request.wait(_micChanged());
   }
 
   @override
@@ -900,6 +1082,8 @@ final class _WebEngine implements AudioEngine {
   Future<void> close() async {
     if (_closed) return;
     _closed = true;
+    _captureEpoch++;
+    _revokeMicRequest();
     _latencyTimer?.cancel();
     _idleTimer?.cancel();
     for (final (target, type, f) in _listeners) {

@@ -79,6 +79,7 @@ Future<void> _main(List<String> args) async {
       '--platform',
       'chrome',
       'test/web_engine_test.dart',
+      'test/web_capture_test.dart',
       'test/web_runtime_files_test.dart',
     ]);
   }

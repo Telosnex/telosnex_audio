@@ -14,6 +14,7 @@
 // ?report=<url> the page also POSTs the lines there.
 import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
@@ -421,6 +422,10 @@ Future<void> captureCheck(AudioEngine engine) async {
     if (d < 9000000 || d > 11000000) ordered = false;
   }
   check(ordered, 'capture timestamps step by 10 ms');
+  // Before deviceCheck: after its output switches, the context of headless
+  // Chrome 159 can stop rendering while its state is 'running', and then
+  // there is no capture (also with telosnex_audio 2.0.0; 2026-12-26).
+  await switchCheck(engine);
   await deviceCheck(engine);
 }
 
@@ -450,4 +455,86 @@ Future<void> deviceCheck(AudioEngine engine) async {
     engine.currentOutput?.id == 'default',
     'current output is default again',
   );
+}
+
+// Microphone switches with the browser's own getUserMedia: a switch, a
+// refusal, and a stop while the browser has not answered.
+Future<void> switchCheck(AudioEngine engine) async {
+  var frames = 0;
+  final sub = engine.capture.listen((_) => frames++);
+  Future<bool> records() async {
+    // Frames of the last state can still be in flight.
+    await Future<void>.delayed(const Duration(milliseconds: 200));
+    frames = 0;
+    await Future<void>.delayed(const Duration(milliseconds: 1000));
+    return frames > 20;
+  }
+
+  Future<Object?> errorOf(Future<void> work) => work
+      .then<Object?>((_) => null, onError: (Object e) => e)
+      .timeout(const Duration(seconds: 5), onTimeout: () => 'timeout');
+  bool revoked(Object? e) =>
+      e is AudioEngineException &&
+      e.code == AudioEngineException.captureRevoked;
+
+  await engine.startCapture(const CaptureConfig(sampleRate: 24000));
+  for (final d in engine.inputs.take(3).toList()) {
+    final error = await errorOf(engine.selectInput(d.id));
+    check(error == null, 'switch to ${d.name}: ${error ?? 'ok'}');
+    check(engine.currentInput?.id == d.id, 'current input is ${d.name}');
+    check(await records(), '${d.name} records after the switch');
+  }
+
+  final before = engine.currentInput?.id;
+  final refused = await errorOf(engine.selectInput('no-such-microphone'));
+  check(
+    refused is AudioEngineException && !revoked(refused),
+    'a missing microphone is refused: $refused',
+  );
+  check(engine.currentInput?.id == before, 'the refusal keeps the input');
+  check(await records(), 'the old microphone records after the refusal');
+
+  // Holds the answer of the browser.
+  final media = web.window.navigator.mediaDevices as JSObject;
+  final original = media['getUserMedia']! as JSFunction;
+  final gate = Completer<void>();
+  final arrived = Completer<web.MediaStream>();
+  media['getUserMedia'] = ((JSObject constraints) {
+    Future<web.MediaStream> open() async {
+      final stream =
+          await (original.callAsFunction(media, constraints)!
+                  as JSPromise<web.MediaStream>)
+              .toDart;
+      await gate.future;
+      arrived.complete(stream);
+      return stream;
+    }
+
+    return open().toJS;
+  }).toJS;
+  final pending = errorOf(engine.selectInput(engine.inputs.last.id));
+  await Future<void>.delayed(const Duration(milliseconds: 500));
+  media['getUserMedia'] = original;
+  check(await records(), 'the old microphone records during the switch');
+  check(
+    await errorOf(engine.stopCapture()) == null,
+    'stop finishes during the switch',
+  );
+  check(revoked(await pending), 'stop revokes the switch');
+  final restart = await errorOf(
+    engine.startCapture(const CaptureConfig(sampleRate: 24000)),
+  );
+  check(restart == null, 'capture starts again: ${restart ?? 'ok'}');
+  gate.complete();
+  final late = await arrived.future.timeout(const Duration(seconds: 5));
+  await Future<void>.delayed(const Duration(milliseconds: 100));
+  check(
+    late.getTracks().toDart.every((t) => t.readyState == 'ended'),
+    'the late microphone is stopped',
+  );
+  check(engine.currentInput?.id == before, 'the late microphone is not used');
+  check(await records(), 'the new capture records');
+  await engine.stopCapture();
+  await engine.selectInput('default');
+  await sub.cancel();
 }
