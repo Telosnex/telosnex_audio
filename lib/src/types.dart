@@ -132,6 +132,12 @@ final class AudioEngineException implements Exception {
   /// microphone: see [MicrophonePermission].
   static const int noMicrophonePermission = -9;
 
+  /// [code] of an [AudioEngine.startCapture] or [AudioEngine.selectInput]
+  /// that ended because of a later [AudioEngine.stopCapture],
+  /// [AudioEngine.selectInput] or [AudioEngine.close]. This is a
+  /// cancellation, not a device failure. Web only.
+  static const int captureRevoked = -10;
+
   final int code;
   final String message;
   @override
@@ -357,10 +363,25 @@ abstract interface class AudioEngine {
   });
 
   Future<void> startCapture(CaptureConfig config);
+
+  /// Stops capture. On the web, this does not wait for the browser: a pending
+  /// [startCapture] or [selectInput] fails with
+  /// [AudioEngineException.captureRevoked], and a microphone that the browser
+  /// opens for it later is stopped without being used.
   Future<void> stopCapture();
   Stream<CaptureFrame> get capture;
   List<AudioDevice> get inputs;
   List<AudioDevice> get outputs;
+
+  /// Records from [deviceId], now or at the next [startCapture].
+  ///
+  /// On the web during capture, the current microphone records until the new
+  /// one is open. If the new one fails, the current one and [currentInput]
+  /// stay. A browser that cannot open both at once has a gap: the engine
+  /// closes the current microphone, tries again, and reopens it on failure.
+  /// If that also fails, the error says so, and the next [selectInput] or
+  /// [startCapture] opens a microphone again. A newer [selectInput] revokes a
+  /// pending one ([AudioEngineException.captureRevoked]).
   Future<void> selectInput(String deviceId);
   Future<void> selectOutput(String deviceId);
 
